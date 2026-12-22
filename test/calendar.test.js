@@ -53,3 +53,11 @@ test('when several people book the same time at once, one gets it', async () => 
   assert.deepEqual(replies.map((r) => r.status).sort(), [200, 409, 409, 409]);
   assert.equal(saved.state.bookings.length, 1);
 });
+
+test('storage trouble gives a readable error', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { GET } = makeHandler({ async read() { throw new TypeError('down'); } });
+  const reply = await GET();
+  assert.equal(reply.status, 500);
+  assert.match((await reply.json()).error, /storage/);
+});

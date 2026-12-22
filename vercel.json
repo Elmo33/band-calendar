@@ -1,5 +1,6 @@
 {
   "outputDirectory": "public",
+  "regions": ["cdg1"],
   "headers": [
     {
       "source": "/(.*)",

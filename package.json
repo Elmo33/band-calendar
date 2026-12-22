@@ -1,0 +1,12 @@
+{
+  "name": "band-calendar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  }
+}

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Band calendar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23121110'/%3E%3Cpath d='M5 9h13v5H5z' fill='%23e5534b'/%3E%3Cpath d='M13 18h14v5H13z' fill='%237fa6d6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Band calendar</h1>
+    <nav id="tabs">
+      <button data-tab="calendar">Calendar</button>
+      <button data-tab="list">All bookings</button>
+      <button data-tab="history">History</button>
+    </nav>
+    <button id="new" class="primary">New booking</button>
+  </div>
+</header>
+
+<p id="notice" role="status" hidden></p>
+<div id="bands" class="wrap" aria-label="Bands"></div>
+<main id="main" class="wrap"><p class="empty">Loading the calendar…</p></main>
+
+<dialog id="bookingDialog" aria-labelledby="bookingTitle">
+  <form id="bookingForm" novalidate>
+    <h2 id="bookingTitle">New booking</h2>
+    <fieldset><legend>Band</legend><div id="bandChoice" class="choice"></div></fieldset>
+    <label>Date <input type="date" name="date" required></label>
+    <div class="row" id="times">
+      <label>From <input type="time" name="from" step="900" required></label>
+      <label>To <input type="time" name="to" step="900" required></label>
+    </div>
+    <label class="check"><input type="checkbox" name="allDay"> All day</label>
+    <p id="nextDay" class="hint" hidden>Ends the next day.</p>
+    <fieldset><legend>How sure is it?</legend>
+      <div class="choice">
+        <label><input type="radio" name="status" value="confirmed" checked><span>Confirmed</span></label>
+        <label><input type="radio" name="status" value="hold"><span>On hold</span></label>
+      </div>
+      <p class="hint" id="statusHint"></p>
+    </fieldset>
+    <div class="row">
+      <label>What for <select name="kind"><option>Rehearsal<option>Gig<option>Recording<option>Other</select></label>
+      <label>Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
+    </div>
+    <label>Note (optional) <input name="note" maxlength="200" placeholder="Place, load-in time, who brings the amp"></label>
+    <label id="repeatRow">Repeat every week until (optional) <input type="date" name="repeatUntil"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="primary" id="save">Save booking</button>
+      <button type="button" data-close>Close</button>
+      <span id="cancelButtons"></span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bandDialog" aria-labelledby="bandTitle">
+  <form id="bandForm" novalidate>
+    <h2 id="bandTitle">Rename band</h2>
+    <label>Band name <input name="name" maxlength="40"></label>
+    <label>Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions"><button class="primary">Save name</button><button type="button" data-close>Close</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
 import { makeHandler } from '../lib/handler.js';
 
-const PATH = 'calendar.json';
+// Preview deployments get their own file, so trying things out never touches real bookings.
+const PATH = process.env.VERCEL_ENV === 'production' ? 'bookings.json' : 'preview.json';
 // The private store's own key. Without it the library would pick whichever store BLOB_STORE_ID names.
 const access = () => ({ access: 'private', token: process.env.BLOB_READ_WRITE_TOKEN });
 

@@ -1,7 +1,17 @@
+import { texts } from './text.js';
+
 const API = '/api/calendar';
 const $ = (id) => document.getElementById(id);
 const main = $('main');
 
+const memory = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
+};
+
+// Spanish unless this device chose English.
+let language = memory.get('language') === 'en' ? 'en' : 'es';
+let t = texts[language];
 let state = null;
 let tab = 'calendar';
 let selected = today();
@@ -36,17 +46,16 @@ function addDays(date, days) {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
-const format = (date, options) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
-const longDay = (date) => format(date, { weekday: 'long', day: 'numeric', month: 'long' });
+const format = (date, options) => new Intl.DateTimeFormat(t.locale, { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const longDay = (date) => capital(format(date, { weekday: 'long', day: 'numeric', month: 'long' }));
 const shortDay = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short' });
-const monthName = (date) => format(date, { month: 'long', year: 'numeric' });
-const band = (id) => state.bands.find((b) => b.id === id) ?? { name: 'Unknown band', color: '#a49d90' };
+const yearDay = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const monthName = (date) => capital(format(date, { month: 'long', year: 'numeric' }));
+const band = (id) => state.bands.find((b) => b.id === id) ?? { name: t.unknownBand, color: '#a49d90' };
 const isAllDay = (b) => b.start.endsWith('00:00') && b.end.endsWith('00:00');
-const hours = (b) => (isAllDay(b) ? 'All day' : `${b.start.slice(11)}–${b.end.slice(11)}`);
-const memory = {
-  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
-};
+const hours = (b) => (isAllDay(b) ? t.allDay : `${b.start.slice(11)}–${b.end.slice(11)}`);
+const when = (b) => `${yearDay(b.start.slice(0, 10))}, ${isAllDay(b) ? t.allDay.toLowerCase() : hours(b)}`;
 
 // The part of each active booking that falls on this date, in minutes from midnight.
 function piecesOn(date) {
@@ -80,7 +89,7 @@ async function load() {
     accept(await reply.json());
     if (!$('notice').classList.contains('info')) notice('');
   } catch {
-    notice('Can’t reach the calendar right now. It will try again by itself.');
+    notice(t.errors.load);
   }
 }
 
@@ -91,11 +100,12 @@ async function send(action) {
     reply = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) });
     body = await reply.json();
   } catch {
-    throw new Error('That was not saved. Check your connection and try again.');
+    throw new Error(t.errors.offline);
   }
   if (!reply.ok) {
     if (body.state) accept(body.state);
-    throw new Error(body.error ?? 'That was not saved. Try again.');
+    const words = t.errors[body.code] ?? t.errors.other;
+    throw new Error(typeof words === 'function' ? words({ ...body.details, when: body.details.start && when(body.details) }) : words);
   }
   accept(body);
 }
@@ -104,8 +114,8 @@ async function send(action) {
 
 function render() {
   $('bands').replaceChildren(
-    ...state.bands.map((b) => h('button', { color: b.color, title: 'Rename', onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
-    h('button', { class: 'add', onclick: () => openBand(null) }, 'Add a band'),
+    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
+    h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   const focused = document.activeElement?.dataset?.key;
@@ -125,22 +135,22 @@ function calendarView() {
     h('section', {},
       h('div', { class: 'bar' },
         h('h2', {}, monthName(first)),
-        h('button', { 'data-key': 'now', onclick: () => go(today().slice(0, 7)) }, 'Today'),
-        h('button', { class: 'arrow', 'data-key': 'prev', 'aria-label': 'Previous month', onclick: () => go(addDays(first, -1).slice(0, 7)) }, '‹'),
-        h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': 'Next month', onclick: () => go(nextMonth) }, '›')),
-      h('div', { class: 'week', 'aria-hidden': 'true' }, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => h('span', {}, d))),
+        h('button', { 'data-key': 'now', onclick: () => go(today().slice(0, 7)) }, t.today),
+        h('button', { class: 'arrow', 'data-key': 'prev', 'aria-label': t.previousMonth, onclick: () => go(addDays(first, -1).slice(0, 7)) }, '‹'),
+        h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': t.nextMonth, onclick: () => go(nextMonth) }, '›')),
+      h('div', { class: 'week', 'aria-hidden': 'true' }, t.weekdays.map((d) => h('span', {}, d))),
       h('div', { class: 'month' }, Array.from({ length: cells }, (_, i) => dayCell(addDays(first, i - lead)))),
       h('p', { class: 'key' },
-        h('span', {}, h('i', { class: 'none' }), 'Free'),
-        h('span', {}, h('i'), 'Confirmed'),
-        h('span', {}, h('i', { class: 'hold' }), 'On hold'),
-        h('span', {}, 'Each strip is one day, midnight to midnight. The line marks noon.'))),
+        h('span', {}, h('i', { class: 'none' }), t.free),
+        h('span', {}, h('i'), t.confirmed),
+        h('span', {}, h('i', { class: 'hold' }), t.onHold),
+        h('span', {}, t.stripKey))),
     dayPanel());
 }
 
 function dayCell(date) {
   const pieces = piecesOn(date);
-  const label = pieces.length ? pieces.map(({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ' on hold' : ''}`).join(', ') : 'free';
+  const label = pieces.length ? pieces.map(({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`).join(', ') : t.free.toLowerCase();
   return h('button', {
     class: `day${date.slice(0, 7) === month ? '' : ' out'}${date === today() ? ' today' : ''}`,
     'data-key': date, 'aria-pressed': String(date === selected), 'aria-label': `${longDay(date)}: ${label}`,
@@ -156,8 +166,8 @@ function dayCell(date) {
       style: { left: `${p.start / 14.4}%`, width: `${(p.end - p.start) / 14.4}%` },
     });
   })),
-  pieces.slice(0, 2).map(({ b, start }) => h('span', { class: 'chip', color: band(b.band).color }, `${isAllDay(b) ? 'All day' : clock(start)} ${band(b.band).name}`)),
-  pieces.length > 2 ? h('span', { class: 'more' }, `${pieces.length - 2} more`) : null);
+  pieces.slice(0, 2).map(({ b, start }) => h('span', { class: 'chip', color: band(b.band).color }, `${isAllDay(b) ? t.allDay : clock(start)} ${band(b.band).name}`)),
+  pieces.length > 2 ? h('span', { class: 'more' }, t.more(pieces.length - 2)) : null);
 }
 
 function dayPanel() {
@@ -167,14 +177,14 @@ function dayPanel() {
   const free = (from, to) => slots.push(h('li', { class: 'slot free' },
     h('time', {}, clock(from)),
     h('button', { 'data-key': `free${from}`, onclick: () => openBooking(null, suggest(from, to)) },
-      from === 0 && to === 1440 ? 'Free all day. Book it' : `Free until ${to === 1440 ? 'midnight' : clock(to)}. Book it`)));
+      from === 0 && to === 1440 ? t.freeAllDay : t.freeUntil(clock(to)))));
   for (const { b, start, end } of pieces) {
     if (start > cursor) free(cursor, start);
     slots.push(h('li', { class: `slot taken${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color },
       h('time', {}, clock(start)),
       h('button', { 'data-key': b.id, onclick: () => openBooking(b) },
         h('b', { class: 'wrapany' }, band(b.band).name),
-        h('span', { class: 'wrapany' }, `${hours(b)}${b.series ? ', every week' : ''}${b.status === 'hold' ? ', on hold' : ''}`, b.note ? h('br') : null, b.note || null))));
+        h('span', { class: 'wrapany' }, `${hours(b)}${b.series ? `, ${t.weeklyLog}` : ''}${b.status === 'hold' ? `, ${t.onHold.toLowerCase()}` : ''}`, b.note ? h('br') : null, b.note || null))));
     cursor = Math.max(cursor, end);
   }
   if (cursor < 1440) free(cursor, 1440);
@@ -195,10 +205,10 @@ function listView() {
   const toggle = (text, on, onclick) => h('button', { 'data-key': text, 'aria-pressed': String(on), onclick }, text);
   const out = h('section', {},
     h('div', { class: 'filters' },
-      toggle('Upcoming', !showPast, () => { showPast = false; render(); }),
-      toggle('Past', showPast, () => { showPast = true; render(); }),
+      toggle(t.upcoming, !showPast, () => { showPast = false; render(); }),
+      toggle(t.past, showPast, () => { showPast = true; render(); }),
       h('span', { style: { width: '12px' } }),
-      toggle('Every band', filter === 'all', () => { filter = 'all'; render(); }),
+      toggle(t.everyBand, filter === 'all', () => { filter = 'all'; render(); }),
       state.bands.map((b) => toggle(b.name, filter === b.id, () => { filter = b.id; render(); }))));
   let heading = '';
   let rows;
@@ -209,28 +219,53 @@ function listView() {
       h('span', { class: 'dot', color: band(b.band).color }),
       h('b', {}, shortDay(b.start.slice(0, 10))),
       h('span', {}, hours(b)),
-      h('span', { class: 'wrapany' }, `${band(b.band).name}${b.status === 'hold' ? ' (on hold)' : ''}${b.cancelled ? ' (cancelled)' : ''}`,
+      h('span', { class: 'wrapany' }, `${band(b.band).name}${b.status === 'hold' ? ` (${t.onHold.toLowerCase()})` : ''}${b.cancelled ? ` (${t.cancelled})` : ''}`,
         b.note ? h('span', { class: 'tag' }, ` ${b.note}`) : null),
-      b.cancelled ? h('span') : h('button', { 'data-key': b.id, onclick: () => openBooking(b) }, 'Edit')));
+      b.cancelled ? h('span') : h('button', { 'data-key': b.id, onclick: () => openBooking(b) }, t.edit)));
   }
-  if (!items.length) out.append(h('p', { class: 'empty' }, showPast ? 'No past bookings yet. They move here once they are over.' : 'Nothing booked yet. Use New booking to add the first one.'));
+  if (!items.length) out.append(h('p', { class: 'empty' }, showPast ? t.noPast : t.noUpcoming));
   return out;
+}
+
+// One history line in the reader's language.
+function describe(e) {
+  if (e.detail) return translateOld(e.detail);
+  if (e.act === 'renamed') return `${e.oldName} → ${e.name}`;
+  if (e.act === 'added') return e.name;
+  const parts = [when(e)];
+  if (e.weekly) parts.push(t.weeklyLog);
+  if (e.skipped?.length) parts.push(t.skippedLog(e.skipped.length));
+  if (e.change?.band) parts.push(t.wasBand(e.change.band));
+  if (e.change?.time) parts.push(t.before(when(e.change.time)));
+  if (e.change?.status) parts.push(e.change.status === 'hold' ? t.nowHold : t.nowConfirmed);
+  if (e.change?.note !== undefined) parts.push(e.change.note ? t.noteLog(e.change.note) : t.noteRemoved);
+  return parts.join(', ') + (e.later ? ` ${t.laterLog}` : '');
+}
+
+// The first bookings were logged as finished English sentences.
+function translateOld(detail) {
+  if (language === 'en') return detail;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return detail
+    .replace(/\w{3}, (\d{1,2}) (\w{3})\w? (\d{4})/g, (all, d, m, y) => (months.includes(m) ? yearDay(`${y}-${String(months.indexOf(m) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`) : all))
+    .replace(', every week', `, ${t.weeklyLog}`)
+    .replace(' and every week after it', ` ${t.laterLog}`);
 }
 
 function historyView() {
   const now = madrid(new Date());
   const cancelled = state.bookings.filter((b) => b.cancelled && b.end > now).sort((x, y) => (x.start < y.start ? -1 : 1));
-  const out = h('section', { class: 'log' }, h('h2', {}, 'Who changed what'));
-  if (!state.log.length) out.append(h('p', { class: 'empty' }, 'Every booking, change and cancellation will be listed here.'));
+  const out = h('section', { class: 'log' }, h('h2', {}, t.historyTitle));
+  if (!state.log.length) out.append(h('p', { class: 'empty' }, t.noHistory));
   out.append(h('ul', { class: 'rows' }, state.log.toReversed().slice(0, 300).map((e) => {
     const at = madrid(new Date(e.at));
     return h('li', { class: 'row-item' },
       h('span', { class: 'dot', color: band(e.band).color }),
       h('span', { class: 'tag' }, `${shortDay(at.slice(0, 10))}, ${at.slice(11)}`),
-      h('span', { class: 'wrapany' }, h('b', {}, `${e.by} ${e.act} ${e.act === 'renamed' || e.act === 'added' ? 'a band' : `for ${band(e.band).name}`}`), e.detail));
+      h('span', { class: 'wrapany' }, h('b', {}, t.acts[e.act]?.(e.by, band(e.band).name) ?? e.by), describe(e)));
   })));
   if (cancelled.length) {
-    out.append(h('h3', { class: 'month-name' }, 'Cancelled, but still to come'), h('ul', { class: 'rows' }, cancelled.map((b) => h('li', { class: 'row-item' },
+    out.append(h('h3', { class: 'month-name' }, t.cancelledAhead), h('ul', { class: 'rows' }, cancelled.map((b) => h('li', { class: 'row-item' },
       h('span', { class: 'dot', color: band(b.band).color }),
       h('span', {}, `${shortDay(b.start.slice(0, 10))}, ${hours(b)}`),
       h('span', {}, `${band(b.band).name} `, h('button', {
@@ -238,9 +273,9 @@ function historyView() {
         onclick: async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
-          try { await send({ type: 'restore', id: b.id, by: memory.get('name') || 'Someone' }); } catch (error) { button.disabled = false; button.after(h('p', { class: 'error', role: 'alert' }, error.message)); }
+          try { await send({ type: 'restore', id: b.id, by: memory.get('name') || t.someone }); } catch (error) { button.disabled = false; button.after(h('p', { class: 'error', role: 'alert' }, error.message)); }
         },
-      }, 'Restore'))))));
+      }, t.restore))))));
   }
   return out;
 }
@@ -266,8 +301,8 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
     input.checked = b.id === chosen;
     return h('label', { color: b.color }, input, h('span', {}, h('span', { class: 'dot' }), b.name));
   }));
-  $('bookingTitle').textContent = booking ? 'Edit booking' : 'New booking';
-  $('save').textContent = booking ? 'Save changes' : 'Book it';
+  $('bookingTitle').textContent = booking ? t.editBooking : t.newBooking;
+  $('save').textContent = booking ? t.saveChanges : t.book;
   $('weeklyRow').hidden = Boolean(booking?.series);
   const f = form.elements;
   f.date.value = booking ? booking.start.slice(0, 10) : selected;
@@ -281,7 +316,7 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
   if (f.by.value) $('nameSlot').append($('nameRow')); else $('more').before($('nameRow'));
   $('more').open = Boolean(booking && (f.allDay.checked || f.hold.checked || f.note.value));
   const drop = (label, scope) => h('button', { type: 'button', class: 'danger', onclick: () => submit({ type: 'cancel', id: booking.id, scope, by: f.by.value }) }, label);
-  $('cancelButtons').replaceChildren(...(booking ? [drop(booking.series ? 'Cancel this week' : 'Cancel booking', 'one')] : []), ...(booking?.series ? [drop('Cancel every week from here', 'later')] : []));
+  $('cancelButtons').replaceChildren(...(booking ? [drop(booking.series ? t.cancelWeek : t.cancelBooking, 'one')] : []), ...(booking?.series ? [drop(t.cancelLater, 'later')] : []));
   hints();
   $('bookingDialog').showModal();
 }
@@ -291,7 +326,7 @@ function hints() {
   $('times').hidden = f.allDay.checked;
   $('nextDay').hidden = f.allDay.checked || !f.from.value || !f.to.value || f.to.value > f.from.value;
   $('weeklyHint').textContent = /^\d{4}-\d\d-\d\d$/.test(f.date.value)
-    ? `Books every ${format(f.date.value, { weekday: 'long' })} until someone cancels it.` : '';
+    ? t.weeklyHint(format(f.date.value, { weekday: 'long' })) : '';
 }
 form.addEventListener('input', hints);
 
@@ -303,8 +338,8 @@ async function submit(action, target = form, dialog = $('bookingDialog')) {
     await send(action);
     dialog.close();
     const skipped = action.weekly ? state.log.at(-1)?.skipped : null;
-    if (skipped) {
-      notice(`Booked every week. Already taken, so skipped: ${skipped.slice(0, 6).map(shortDay).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''}.`, true);
+    if (skipped?.length) {
+      notice(t.skipped(skipped.slice(0, 6).map(shortDay).join('; '), Math.max(0, skipped.length - 6)), true);
       setTimeout(() => notice(''), 12000);
     }
   } catch (error) {
@@ -334,7 +369,7 @@ function openBand(target) {
   editingBand = target;
   const f = $('bandForm');
   f.reset(); showError(f, '');
-  $('bandTitle').textContent = target ? 'Rename band' : 'Add a band';
+  $('bandTitle').textContent = target ? t.renameBand : t.addBand;
   f.elements.name.value = target?.name ?? '';
   f.elements.by.value = memory.get('name') ?? '';
   $('bandDialog').showModal();
@@ -346,7 +381,29 @@ $('bandForm').addEventListener('submit', (event) => {
   submit({ type: 'band', id: editingBand?.id, name: f.elements.name.value, by: f.elements.by.value }, f, $('bandDialog'));
 });
 
+// ---------- language ----------
+
+function applyLanguage() {
+  t = texts[language];
+  document.documentElement.lang = language;
+  document.title = t.title;
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t[el.dataset.t]; });
+  $('bands').setAttribute('aria-label', t.bands);
+  $('language').textContent = t.otherLanguage;
+  $('language').lang = language === 'es' ? 'en' : 'es';
+  if (state) render();
+}
+$('language').addEventListener('click', () => {
+  language = language === 'es' ? 'en' : 'es';
+  memory.set('language', language);
+  notice('');
+  applyLanguage();
+  if (!state) load();
+});
+
 // ---------- start ----------
+
+applyLanguage();
 
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 $('tabs').addEventListener('click', (event) => { if (event.target.dataset.tab && state) { tab = event.target.dataset.tab; render(); } });

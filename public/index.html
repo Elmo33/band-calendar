@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Band calendar</title>
+<title>Calendario de bandas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23121110'/%3E%3Cpath d='M5 9h13v5H5z' fill='%23e5534b'/%3E%3Cpath d='M13 18h14v5H13z' fill='%237fa6d6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
@@ -13,43 +13,44 @@
 <body>
 <header>
   <div class="wrap">
-    <h1>Band calendar</h1>
+    <h1 data-t="title">Calendario de bandas</h1>
     <nav id="tabs">
-      <button data-tab="calendar">Calendar</button>
-      <button data-tab="list">All bookings</button>
-      <button data-tab="history">History</button>
+      <button data-tab="calendar" data-t="calendar">Calendario</button>
+      <button data-tab="list" data-t="list">Reservas</button>
+      <button data-tab="history" data-t="history">Historial</button>
     </nav>
-    <button id="new" class="primary">New booking</button>
+    <button id="language" lang="en">English</button>
+    <button id="new" class="primary" data-t="newBooking">Nueva reserva</button>
   </div>
 </header>
 
 <p id="notice" role="status" hidden></p>
-<div id="bands" class="wrap" aria-label="Bands"></div>
-<main id="main" class="wrap"><p class="empty">Loading the calendar…</p></main>
+<div id="bands" class="wrap" aria-label="Bandas"></div>
+<main id="main" class="wrap"><p class="empty" data-t="loading">Cargando el calendario…</p></main>
 
 <dialog id="bookingDialog" aria-labelledby="bookingTitle">
   <form id="bookingForm" novalidate>
-    <h2 id="bookingTitle">New booking</h2>
-    <fieldset><legend>Band</legend><div id="bandChoice" class="choice"></div></fieldset>
-    <label>Date <input type="date" name="date" required></label>
+    <h2 id="bookingTitle">Nueva reserva</h2>
+    <fieldset><legend data-t="band">Banda</legend><div id="bandChoice" class="choice"></div></fieldset>
+    <label><span data-t="date">Fecha</span> <input type="date" name="date" required></label>
     <div class="row" id="times">
-      <label>From <input type="time" name="from" step="900" required></label>
-      <label>To <input type="time" name="to" step="900" required></label>
+      <label><span data-t="from">Desde</span> <input type="time" name="from" step="900" required></label>
+      <label><span data-t="to">Hasta</span> <input type="time" name="to" step="900" required></label>
     </div>
-    <p id="nextDay" class="hint" hidden>Ends the next day.</p>
-    <label class="switch" id="weeklyRow"><span><b>Every week</b><span class="hint" id="weeklyHint"></span></span><input type="checkbox" role="switch" name="weekly"></label>
-    <label id="nameRow">Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
+    <p id="nextDay" class="hint" data-t="nextDay" hidden>Termina al día siguiente.</p>
+    <label class="switch" id="weeklyRow"><span><b data-t="everyWeek">Cada semana</b><span class="hint" id="weeklyHint"></span></span><input type="checkbox" role="switch" name="weekly"></label>
+    <label id="nameRow"><span data-t="yourName">Tu nombre</span> <input name="by" maxlength="40" autocomplete="given-name"></label>
     <details id="more">
-      <summary>More options</summary>
-      <label class="switch"><b>All day</b><input type="checkbox" role="switch" name="allDay"></label>
-      <label class="switch"><span><b>Only on hold</b><span class="hint">Not sure yet. Others can still take the time.</span></span><input type="checkbox" role="switch" name="hold"></label>
-      <label>Note <input name="note" maxlength="200"></label>
+      <summary data-t="moreOptions">Más opciones</summary>
+      <label class="switch"><b data-t="allDay">Todo el día</b><input type="checkbox" role="switch" name="allDay"></label>
+      <label class="switch"><span><b data-t="holdLabel">Solo provisional</b><span class="hint" data-t="holdHint">Aún no es seguro. Otros pueden quedarse con la hora.</span></span><input type="checkbox" role="switch" name="hold"></label>
+      <label><span data-t="note">Nota</span> <input name="note" maxlength="200"></label>
       <div id="nameSlot"></div>
     </details>
     <p class="error" role="alert" hidden></p>
     <div class="actions">
-      <button class="primary" id="save">Book it</button>
-      <button type="button" data-close>Close</button>
+      <button class="primary" id="save">Reservar</button>
+      <button type="button" data-close data-t="close">Cerrar</button>
       <span id="cancelButtons"></span>
     </div>
   </form>
@@ -57,11 +58,11 @@
 
 <dialog id="bandDialog" aria-labelledby="bandTitle">
   <form id="bandForm" novalidate>
-    <h2 id="bandTitle">Rename band</h2>
-    <label>Band name <input name="name" maxlength="40"></label>
-    <label>Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
+    <h2 id="bandTitle">Cambiar nombre</h2>
+    <label><span data-t="bandName">Nombre de la banda</span> <input name="name" maxlength="40"></label>
+    <label><span data-t="yourName">Tu nombre</span> <input name="by" maxlength="40" autocomplete="given-name"></label>
     <p class="error" role="alert" hidden></p>
-    <div class="actions"><button class="primary">Save name</button><button type="button" data-close>Close</button></div>
+    <div class="actions"><button class="primary" data-t="saveName">Guardar nombre</button><button type="button" data-close data-t="close">Cerrar</button></div>
   </form>
 </dialog>
 <script type="module" src="app.js"></script>

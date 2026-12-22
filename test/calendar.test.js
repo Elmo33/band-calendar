@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, emptyState } from '../lib/core.js';
 import { makeHandler } from '../lib/handler.js';
+import { texts } from '../public/text.js';
 
 const booking = { type: 'add', band: 'a', status: 'confirmed', by: 'Ana', date: '2027-01-05', from: '19:00', to: '22:00' };
 const start = () => apply(emptyState(), booking);
-const refuses = (state, change, reason) => assert.throws(() => apply(state, { ...booking, ...change }), reason);
+const refuses = (state, change, reason) => assert.throws(() => apply(state, { ...booking, ...change }), { message: reason });
 
 test('a confirmed booking locks its time', () => {
-  refuses(start(), { band: 'b', from: '21:00', to: '23:00' }, /Sweet Venom already has/);
-  refuses(start(), { band: 'b', status: 'hold', from: '18:00', to: '19:15' }, /already has/);
+  refuses(start(), { band: 'b', from: '21:00', to: '23:00' }, 'taken');
+  refuses(start(), { band: 'b', status: 'hold', from: '18:00', to: '19:15' }, 'taken');
   assert.equal(apply(start(), { ...booking, band: 'b', from: '22:00', to: '23:00' }).bookings.length, 2);
 });
 
@@ -21,13 +22,13 @@ test('holds can overlap each other', () => {
 test('a late booking runs into the next day', () => {
   const state = apply(emptyState(), { ...booking, from: '22:00', to: '01:00' });
   assert.equal(state.bookings[0].end, '2027-01-06T01:00');
-  refuses(state, { date: '2027-01-06', from: '00:30', to: '02:00' }, /already has/);
+  refuses(state, { date: '2027-01-06', from: '00:30', to: '02:00' }, 'taken');
 });
 
 test('bad input is refused', () => {
-  refuses(emptyState(), { by: ' ' }, /name/);
-  refuses(emptyState(), { date: '2027-02-30' }, /exist/);
-  refuses(emptyState(), { to: '25:00' }, /time/);
+  refuses(emptyState(), { by: ' ' }, 'noName');
+  refuses(emptyState(), { date: '2027-02-30' }, 'badDate');
+  refuses(emptyState(), { to: '25:00' }, 'noTime');
 });
 
 test('a weekly booking fills the year, skips taken weeks and keeps going', () => {
@@ -37,7 +38,7 @@ test('a weekly booking fills the year, skips taken weeks and keeps going', () =>
   const weekly = (s) => s.bookings.filter((b) => b.band === 'b' && !b.cancelled);
   assert.equal(weekly(state).length, 51);
   assert.deepEqual(state.log.at(-1).skipped, ['2027-01-19']);
-  assert.throws(() => apply(state, { ...booking, weekly: true }, at), /already has/);
+  assert.throws(() => apply(state, { ...booking, weekly: true }, at), { message: 'taken' });
 
   const later = apply(state, { ...booking, date: '2027-03-06' }, '2027-03-05T10:00:00.000Z');
   assert.equal(weekly(later).at(-1).start.slice(0, 10), '2028-02-29');
@@ -52,7 +53,7 @@ test('a weekly booking fills the year, skips taken weeks and keeps going', () =>
   const back = apply(stopped, { type: 'restore', id: third.id, by: 'Leo' }, at);
   assert.equal(weekly(back).length, 3);
   const taken = apply(stopped, { ...booking, date: third.start.slice(0, 10) }, at);
-  assert.throws(() => apply(taken, { type: 'restore', id: third.id, by: 'Leo' }), /Sweet Venom/);
+  assert.throws(() => apply(taken, { type: 'restore', id: third.id, by: 'Leo' }), { message: 'taken', details: { band: 'Sweet Venom', start: '2027-01-26T19:00', end: '2027-01-26T22:00' } });
 });
 
 test('an existing booking can become weekly', () => {
@@ -74,10 +75,23 @@ test('when several people book the same time at once, one gets it', async () => 
   assert.equal(saved.state.bookings.length, 1);
 });
 
-test('storage trouble gives a readable error', async (t) => {
+test('storage trouble is reported', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { GET } = makeHandler({ async read() { throw new TypeError('down'); } });
   const reply = await GET();
   assert.equal(reply.status, 500);
-  assert.match((await reply.json()).error, /storage/);
+  assert.equal((await reply.json()).code, 'storage');
+});
+
+test('Spanish and English have the same texts, and every server error has words', async () => {
+  const shape = (value) => (value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, shape(value[k])])) : Array.isArray(value) ? value.length : typeof value);
+  assert.deepEqual(shape(texts.es), shape(texts.en));
+  const { readFile } = await import('node:fs/promises');
+  const server = await readFile(new URL('../lib/core.js', import.meta.url), 'utf8') + await readFile(new URL('../lib/handler.js', import.meta.url), 'utf8');
+  const codes = [...server.matchAll(/(?:fail\(|code: )'(\w+)'/g)].map((m) => m[1]);
+  assert.ok(codes.length > 10);
+  for (const code of codes) assert.ok(texts.es.errors[code], code);
+  const page = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  for (const [, key] of page.matchAll(/data-t="(\w+)"/g)) assert.equal(typeof texts.es[key], 'string', key);
 });

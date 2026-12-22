@@ -7,9 +7,10 @@ const access = () => ({ access: 'private', token: process.env.BLOB_READ_WRITE_TO
 
 const store = {
   async read() {
-    const found = await get(PATH, { ...access(), useCache: false });
+    // A compressed reply carries a weak tag (W/"…"), which a conditional save never matches.
+    const found = await get(PATH, { ...access(), useCache: false, headers: { 'accept-encoding': 'identity' } });
     if (!found?.stream) return null;
-    return { state: await new Response(found.stream).json(), tag: found.blob.etag };
+    return { state: await new Response(found.stream).json(), tag: found.blob.etag.replace(/^W\//, '') };
   },
   // Saves only if nobody saved since we read, so two bands can't take the same time.
   async write(state, tag) {
@@ -20,7 +21,7 @@ const store = {
       });
       return true;
     } catch (error) {
-      if (error instanceof BlobPreconditionFailedError) return false;
+      if (error instanceof BlobPreconditionFailedError) { console.warn('Someone saved first, trying again', tag); return false; }
       if (!tag && await store.read()) return false;
       throw error;
     }

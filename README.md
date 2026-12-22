@@ -20,7 +20,7 @@ Needs Node 20 or newer.
 ## Put it online with Vercel
 
 1. Import this repository as a new Vercel project. The default settings work.
-2. In the project, open Storage, create a **private** Blob store and connect it to the project.
+2. In the project, open Storage, create a **private** Blob store and connect it to the project. The site uses the `BLOB_READ_WRITE_TOKEN` variable that this adds.
 3. Redeploy, so the site picks up the storage.
 
 ## Where things are

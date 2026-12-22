@@ -2,10 +2,12 @@ import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
 import { makeHandler } from '../lib/handler.js';
 
 const PATH = 'calendar.json';
+// The private store's own key. Without it the library would pick whichever store BLOB_STORE_ID names.
+const access = () => ({ access: 'private', token: process.env.BLOB_READ_WRITE_TOKEN });
 
 const store = {
   async read() {
-    const found = await get(PATH, { access: 'private', useCache: false });
+    const found = await get(PATH, { ...access(), useCache: false });
     if (!found?.stream) return null;
     return { state: await new Response(found.stream).json(), tag: found.blob.etag };
   },
@@ -13,7 +15,7 @@ const store = {
   async write(state, tag) {
     try {
       await put(PATH, JSON.stringify(state), {
-        access: 'private', addRandomSuffix: false, contentType: 'application/json',
+        ...access(), addRandomSuffix: false, contentType: 'application/json',
         ...(tag ? { ifMatch: tag } : { allowOverwrite: false }),
       });
       return true;

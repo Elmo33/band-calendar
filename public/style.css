@@ -27,6 +27,7 @@ h1 { padding: 18px 0; font-size: 34px; font-weight: 900; text-transform: upperca
 .dot { flex: none; width: 12px; height: 12px; background: var(--c); }
 
 #notice { margin: 0; padding: 10px 20px; background: var(--bad); color: var(--bg); text-align: center; }
+#notice.info { background: var(--ink); }
 main { padding-top: 14px !important; padding-bottom: 60px !important; }
 .cal { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
 .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
@@ -84,8 +85,16 @@ label, legend { font-size: 14px; font-weight: 600; }
 fieldset { border: 0; margin: 0; padding: 0; }
 input:not([type=radio], [type=checkbox]), select { display: block; width: 100%; height: 44px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); font-size: 16px; font-weight: 400; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.check { display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
+.switch .hint { display: block; margin: 2px 0 0; font-weight: 400; }
+.switch input { appearance: none; flex: none; position: relative; width: 48px; height: 28px; margin: 0; border: 1px solid var(--edge); border-radius: 14px; background: var(--bg); cursor: pointer; }
+.switch input::after { content: ''; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--soft); transition: transform .12s; }
+.switch input:checked { background: var(--ink); border-color: var(--ink); }
+.switch input:checked::after { background: var(--bg); transform: translateX(20px); }
+summary { min-height: 32px; color: var(--soft); cursor: pointer; }
+details[open] { display: grid; gap: 14px; }
+details[open] > :not(summary) { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .switch input::after { transition: none; } }
 .choice { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .choice input { position: absolute; opacity: 0; }
 .choice label > span { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 3px; cursor: pointer; }

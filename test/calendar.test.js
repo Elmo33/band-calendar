@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { apply, emptyState } from '../lib/core.js';
 import { makeHandler } from '../lib/handler.js';
 
-const booking = { type: 'add', band: 'a', kind: 'Rehearsal', status: 'confirmed', by: 'Ana', date: '2027-01-05', from: '19:00', to: '22:00' };
+const booking = { type: 'add', band: 'a', status: 'confirmed', by: 'Ana', date: '2027-01-05', from: '19:00', to: '22:00' };
 const start = () => apply(emptyState(), booking);
 const refuses = (state, change, reason) => assert.throws(() => apply(state, { ...booking, ...change }), reason);
 
@@ -30,16 +30,36 @@ test('bad input is refused', () => {
   refuses(emptyState(), { to: '25:00' }, /time/);
 });
 
-test('weekly bookings: all dates or none, cancel later weeks, restore', () => {
-  refuses(start(), { date: '2026-12-29', repeatUntil: '2027-01-31' }, /5 Jan/);
-  let state = apply(emptyState(), { ...booking, repeatUntil: '2027-02-02' });
-  assert.equal(state.bookings.length, 5);
-  const third = state.bookings[2];
-  state = apply(state, { type: 'cancel', id: third.id, scope: 'later', by: 'Ana' });
-  assert.equal(state.bookings.filter((b) => b.cancelled).length, 3);
-  const taken = apply(state, { ...booking, band: 'b', date: '2027-01-19' });
-  assert.throws(() => apply(taken, { type: 'restore', id: third.id, by: 'Ana' }), /Noname/);
-  assert.equal(apply(state, { type: 'restore', id: third.id, by: 'Ana' }).log.at(-1).act, 'restored');
+test('a weekly booking fills the year, skips taken weeks and keeps going', () => {
+  const at = '2027-01-01T10:00:00.000Z';
+  let state = apply(emptyState(), { ...booking, date: '2027-01-19' }, at);
+  state = apply(state, { ...booking, band: 'b', weekly: true }, at);
+  const weekly = (s) => s.bookings.filter((b) => b.band === 'b' && !b.cancelled);
+  assert.equal(weekly(state).length, 51);
+  assert.deepEqual(state.log.at(-1).skipped, ['2027-01-19']);
+  assert.throws(() => apply(state, { ...booking, weekly: true }, at), /already has/);
+
+  const later = apply(state, { ...booking, date: '2027-03-06' }, '2027-03-05T10:00:00.000Z');
+  assert.equal(weekly(later).at(-1).start.slice(0, 10), '2028-02-29');
+
+  const third = weekly(state)[2];
+  const oneOff = apply(state, { type: 'cancel', id: third.id, scope: 'one', by: 'Leo' }, at);
+  assert.equal(weekly(oneOff).length, 50);
+  const stopped = apply(state, { type: 'cancel', id: third.id, scope: 'later', by: 'Leo' }, at);
+  assert.equal(weekly(stopped).length, 2);
+  assert.equal(weekly(apply(stopped, { ...booking, date: '2027-06-05' }, '2027-06-01T10:00:00.000Z')).length, 2);
+
+  const back = apply(stopped, { type: 'restore', id: third.id, by: 'Leo' }, at);
+  assert.equal(weekly(back).length, 3);
+  const taken = apply(stopped, { ...booking, date: third.start.slice(0, 10) }, at);
+  assert.throws(() => apply(taken, { type: 'restore', id: third.id, by: 'Leo' }), /Sweet Venom/);
+});
+
+test('an existing booking can become weekly', () => {
+  const at = '2027-01-01T10:00:00.000Z';
+  const state = apply(emptyState(), booking, at);
+  const next = apply(state, { ...booking, type: 'edit', id: state.bookings[0].id, weekly: true }, at);
+  assert.equal(next.bookings.length, 52);
 });
 
 test('when several people book the same time at once, one gets it', async () => {

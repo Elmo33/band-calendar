@@ -61,7 +61,10 @@ const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m 
 
 // ---------- talking to the server ----------
 
-function notice(message) { $('notice').textContent = message; $('notice').hidden = !message; }
+function notice(message, info = false) {
+  $('notice').textContent = message; $('notice').hidden = !message;
+  $('notice').classList.toggle('info', info);
+}
 
 // Replies can arrive out of order, so an older copy never replaces a newer one.
 function accept(next) {
@@ -75,7 +78,7 @@ async function load() {
     const reply = await fetch(API);
     if (!reply.ok) throw new Error();
     accept(await reply.json());
-    notice('');
+    if (!$('notice').classList.contains('info')) notice('');
   } catch {
     notice('Can’t reach the calendar right now. It will try again by itself.');
   }
@@ -171,7 +174,7 @@ function dayPanel() {
       h('time', {}, clock(start)),
       h('button', { 'data-key': b.id, onclick: () => openBooking(b) },
         h('b', { class: 'wrapany' }, band(b.band).name),
-        h('span', { class: 'wrapany' }, `${b.kind}, ${hours(b)}${b.status === 'hold' ? ', on hold' : ''}`, b.note ? h('br') : null, b.note || null))));
+        h('span', { class: 'wrapany' }, `${hours(b)}${b.series ? ', every week' : ''}${b.status === 'hold' ? ', on hold' : ''}`, b.note ? h('br') : null, b.note || null))));
     cursor = Math.max(cursor, end);
   }
   if (cursor < 1440) free(cursor, 1440);
@@ -206,7 +209,7 @@ function listView() {
       h('span', { class: 'dot', color: band(b.band).color }),
       h('b', {}, shortDay(b.start.slice(0, 10))),
       h('span', {}, hours(b)),
-      h('span', { class: 'wrapany' }, `${band(b.band).name}, ${b.kind}${b.status === 'hold' ? ' (on hold)' : ''}${b.cancelled ? ' (cancelled)' : ''}`,
+      h('span', { class: 'wrapany' }, `${band(b.band).name}${b.status === 'hold' ? ' (on hold)' : ''}${b.cancelled ? ' (cancelled)' : ''}`,
         b.note ? h('span', { class: 'tag' }, ` ${b.note}`) : null),
       b.cancelled ? h('span') : h('button', { 'data-key': b.id, onclick: () => openBooking(b) }, 'Edit')));
   }
@@ -230,7 +233,7 @@ function historyView() {
     out.append(h('h3', { class: 'month-name' }, 'Cancelled, but still to come'), h('ul', { class: 'rows' }, cancelled.map((b) => h('li', { class: 'row-item' },
       h('span', { class: 'dot', color: band(b.band).color }),
       h('span', {}, `${shortDay(b.start.slice(0, 10))}, ${hours(b)}`),
-      h('span', {}, `${band(b.band).name}, ${b.kind} `, h('button', {
+      h('span', {}, `${band(b.band).name} `, h('button', {
         'data-key': `r${b.id}`,
         onclick: async (event) => {
           const button = event.currentTarget;
@@ -264,19 +267,21 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
     return h('label', { color: b.color }, input, h('span', {}, h('span', { class: 'dot' }), b.name));
   }));
   $('bookingTitle').textContent = booking ? 'Edit booking' : 'New booking';
-  $('save').textContent = booking ? 'Save changes' : 'Save booking';
-  $('repeatRow').hidden = Boolean(booking);
+  $('save').textContent = booking ? 'Save changes' : 'Book it';
+  $('weeklyRow').hidden = Boolean(booking?.series);
   const f = form.elements;
   f.date.value = booking ? booking.start.slice(0, 10) : selected;
   f.from.value = booking ? booking.start.slice(11) : slot.from;
   f.to.value = booking ? booking.end.slice(11) : slot.to;
   f.allDay.checked = Boolean(booking && isAllDay(booking));
-  f.status.value = booking?.status ?? 'confirmed';
-  f.kind.value = booking?.kind ?? 'Rehearsal';
+  f.hold.checked = booking?.status === 'hold';
   f.note.value = booking?.note ?? '';
   f.by.value = memory.get('name') ?? '';
+  // Your name is asked once, then tucked away with the other extras.
+  if (f.by.value) $('nameSlot').append($('nameRow')); else $('more').before($('nameRow'));
+  $('more').open = Boolean(booking && (f.allDay.checked || f.hold.checked || f.note.value));
   const drop = (label, scope) => h('button', { type: 'button', class: 'danger', onclick: () => submit({ type: 'cancel', id: booking.id, scope, by: f.by.value }) }, label);
-  $('cancelButtons').replaceChildren(...(booking ? [drop('Cancel booking', 'one')] : []), ...(booking?.series ? [drop('Cancel this and later weeks', 'later')] : []));
+  $('cancelButtons').replaceChildren(...(booking ? [drop(booking.series ? 'Cancel this week' : 'Cancel booking', 'one')] : []), ...(booking?.series ? [drop('Cancel every week from here', 'later')] : []));
   hints();
   $('bookingDialog').showModal();
 }
@@ -285,9 +290,8 @@ function hints() {
   const f = form.elements;
   $('times').hidden = f.allDay.checked;
   $('nextDay').hidden = f.allDay.checked || !f.from.value || !f.to.value || f.to.value > f.from.value;
-  $('statusHint').textContent = f.status.value === 'hold'
-    ? 'A hold shows you want the time, but the other band can still take it.'
-    : 'Confirmed locks the time, so nobody else can book over it.';
+  $('weeklyHint').textContent = /^\d{4}-\d\d-\d\d$/.test(f.date.value)
+    ? `Books every ${format(f.date.value, { weekday: 'long' })} until someone cancels it.` : '';
 }
 form.addEventListener('input', hints);
 
@@ -298,6 +302,11 @@ async function submit(action, target = form, dialog = $('bookingDialog')) {
   try {
     await send(action);
     dialog.close();
+    const skipped = action.weekly ? state.log.at(-1)?.skipped : null;
+    if (skipped) {
+      notice(`Booked every week. Already taken, so skipped: ${skipped.slice(0, 6).map(shortDay).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''}.`, true);
+      setTimeout(() => notice(''), 12000);
+    }
   } catch (error) {
     showError(target, error.message);
   } finally {
@@ -314,8 +323,8 @@ form.addEventListener('submit', (event) => {
     type: editing ? 'edit' : 'add', id: editing?.id,
     band: f.band.value, date: f.date.value,
     from: f.allDay.checked ? '00:00' : f.from.value, to: f.allDay.checked ? '00:00' : f.to.value,
-    status: f.status.value, kind: f.kind.value, note: f.note.value, by: f.by.value,
-    repeatUntil: editing ? '' : f.repeatUntil.value,
+    status: f.hold.checked ? 'hold' : 'confirmed', note: f.note.value, by: f.by.value,
+    weekly: f.weekly.checked && !editing?.series,
   });
 });
 

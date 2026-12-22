@@ -36,24 +36,19 @@
       <label>From <input type="time" name="from" step="900" required></label>
       <label>To <input type="time" name="to" step="900" required></label>
     </div>
-    <label class="check"><input type="checkbox" name="allDay"> All day</label>
     <p id="nextDay" class="hint" hidden>Ends the next day.</p>
-    <fieldset><legend>How sure is it?</legend>
-      <div class="choice">
-        <label><input type="radio" name="status" value="confirmed" checked><span>Confirmed</span></label>
-        <label><input type="radio" name="status" value="hold"><span>On hold</span></label>
-      </div>
-      <p class="hint" id="statusHint"></p>
-    </fieldset>
-    <div class="row">
-      <label>What for <select name="kind"><option>Rehearsal<option>Gig<option>Recording<option>Other</select></label>
-      <label>Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
-    </div>
-    <label>Note (optional) <input name="note" maxlength="200" placeholder="Place, load-in time, who brings the amp"></label>
-    <label id="repeatRow">Repeat every week until (optional) <input type="date" name="repeatUntil"></label>
+    <label class="switch" id="weeklyRow"><span><b>Every week</b><span class="hint" id="weeklyHint"></span></span><input type="checkbox" role="switch" name="weekly"></label>
+    <label id="nameRow">Your name <input name="by" maxlength="40" autocomplete="given-name"></label>
+    <details id="more">
+      <summary>More options</summary>
+      <label class="switch"><b>All day</b><input type="checkbox" role="switch" name="allDay"></label>
+      <label class="switch"><span><b>Only on hold</b><span class="hint">Not sure yet. Others can still take the time.</span></span><input type="checkbox" role="switch" name="hold"></label>
+      <label>Note <input name="note" maxlength="200"></label>
+      <div id="nameSlot"></div>
+    </details>
     <p class="error" role="alert" hidden></p>
     <div class="actions">
-      <button class="primary" id="save">Save booking</button>
+      <button class="primary" id="save">Book it</button>
       <button type="button" data-close>Close</button>
       <span id="cancelButtons"></span>
     </div>

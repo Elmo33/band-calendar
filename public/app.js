@@ -14,7 +14,9 @@ let language = memory.get('language') === 'en' ? 'en' : 'es';
 let t = texts[language];
 let state = null;
 let tab = 'calendar';
-let selected = today();
+// A shared link can open on its day: ensayass.app/#2027-01-08
+const linked = location.hash.slice(1);
+let selected = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(linked) && addDays(linked, 0) === linked ? linked : today();
 let month = selected.slice(0, 7);
 let filter = 'all';
 let showPast = false;
@@ -98,6 +100,7 @@ async function load() {
 
 async function send(action) {
   memory.set('name', action.by);
+  const before = JSON.stringify(state?.log.at(-1));
   let reply; let body;
   try {
     reply = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) });
@@ -111,6 +114,15 @@ async function send(action) {
     throw new Error(typeof words === 'function' ? words({ ...body.details, when: body.details.start && when(body.details) }) : words);
   }
   accept(body);
+  const entry = body.log.at(-1);
+  if (action.type !== 'band' && JSON.stringify(entry) !== before) offerShare(entry);
+}
+
+// After a change, WhatsApp can open with the message written; the person picks the group and sends it.
+function offerShare(e) {
+  const text = [`*${t.acts[e.act](e.by, band(e.band).name)}*`, describe(e), `${location.origin}/#${e.start.slice(0, 10)}`].join('\n');
+  $('shareLink').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  $('share').hidden = false;
 }
 
 // ---------- views ----------
@@ -175,7 +187,7 @@ function dayCell(date) {
     const from = Math.max(at, start); const before = gap(from - at);
     at = Math.max(at, end);
     return [before, h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color, style: { flexGrow: Math.max(0, end - Math.max(540, start)) } },
-      h('b', { class: shortHours(b).includes(':') && 'long' }, shortHours(b)), h('span', { class: 'who' }, band(b.band).name),
+      h('b', { class: shortHours(b).includes(':') ? 'long' : !isAllDay(b) && 'short' }, shortHours(b)), h('span', { class: 'who' }, band(b.band).name),
       b.series ? weeklySign() : null)];
   });
   parts.push(gap(1440 - at));
@@ -206,7 +218,7 @@ function freeTimes(date) {
 function freeWords(date) {
   const gaps = freeTimes(date);
   if (!gaps.length) return t.fullDay;
-  if (gaps[0][0] === 540 && gaps[0][1] === 1440) return t.freeDay;
+  if (!piecesOn(date).length) return t.freeDay;
   return `${t.free} ${gaps.map(([from, to]) => `${shortClock(clock(from))}–${shortClock(clock(to))}`).join(', ')}`;
 }
 
@@ -467,7 +479,7 @@ function applyLanguage() {
 $('language').addEventListener('click', () => {
   language = language === 'es' ? 'en' : 'es';
   memory.set('language', language);
-  notice('');
+  notice(''); $('share').hidden = true;
   applyLanguage();
   if (!state) load();
 });
@@ -478,6 +490,7 @@ applyLanguage();
 
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 $('tabs').addEventListener('click', (event) => { if (event.target.dataset.tab && state) { tab = event.target.dataset.tab; render(); } });
+for (const id of ['shareLink', 'shareClose']) $(id).addEventListener('click', () => { $('share').hidden = true; });
 $('new').addEventListener('click', () => openBooking(null));
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { lastUse = Date.now(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastUse = Date.now(); load(); } });

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta property="og:title" content="Calendario de bandas">
+<meta property="og:description" content="Qué está reservado y qué está libre.">
 <title>Calendario de bandas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23121110'/%3E%3Cpath d='M5 9h13v5H5z' fill='%23e5534b'/%3E%3Cpath d='M13 18h14v5H13z' fill='%237fa6d6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,6 +28,12 @@
 
 <p id="notice" role="status" hidden></p>
 <main id="main" class="wrap"><p class="empty" data-t="loading">Cargando el calendario…</p></main>
+
+<div id="share" role="status" hidden>
+  <span data-t="shareAsk">Guardado. ¿Avisar al grupo?</span>
+  <a id="shareLink" target="_blank" rel="noopener" data-t="share">Compartir por WhatsApp</a>
+  <button id="shareClose" data-t="close">Cerrar</button>
+</div>
 
 <dialog id="bookingDialog" aria-labelledby="bookingTitle">
   <form id="bookingForm" novalidate>

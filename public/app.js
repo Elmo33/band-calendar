@@ -126,9 +126,9 @@ function render() {
   if (focused) main.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
-// "19–22" rather than "19:00–22:00": short enough to sit inside a phone-sized day.
+// "19–22" rather than "19:00–22:00": short enough to sit inside a phone-sized day. Midnight ends as 24.
 const shortClock = (time) => time.replace(':00', '').replace(/^0(?=\d)/, '');
-const shortHours = (b) => (isAllDay(b) ? t.allDay : `${shortClock(b.start.slice(11))}–${shortClock(b.end.slice(11))}`);
+const shortHours = (b) => (isAllDay(b) ? t.allDay : `${shortClock(b.start.slice(11))}–${shortClock(b.end.slice(11).replace('00:00', '24:00'))}`);
 const spoken = ({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`;
 // The end of a late night belongs to the evening before, so it does not mark the next day as booked.
 const isTail = (p, date) => p.b.start.slice(0, 10) < date && p.end <= 360;

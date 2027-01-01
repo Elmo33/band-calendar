@@ -27,6 +27,9 @@ h1 { padding: 18px 0; font-size: 34px; font-weight: 900; text-transform: upperca
 #bands button:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
 #bands .add { color: var(--soft); font-weight: 400; }
 .dot { flex: none; width: 12px; height: 12px; background: var(--c); }
+/* The ring is the band's colour in the calendar. */
+.logo { flex: none; width: 44px; height: 44px; border: 3px solid var(--c); border-radius: 50%; }
+.choice .logo { width: 34px; height: 34px; border-width: 2px; }
 
 #notice { margin: 0; padding: 10px 20px; background: var(--bad); color: var(--bg); text-align: center; }
 #notice.info { background: var(--ink); }
@@ -105,6 +108,7 @@ details[open] > :not(summary) { margin-top: 10px; }
 .choice label > span { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 3px; cursor: pointer; }
 .choice input:checked + span { border-color: var(--c, var(--ink)); background: var(--c, var(--ink)); color: #121110; }
 .choice input:checked + span .dot { background: #121110; }
+.choice input:checked + span .logo { border-color: #121110; }
 .choice input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .hint { margin: 6px 0 0; color: var(--soft); font-size: 14px; }
 .error { margin: 0; color: var(--bad); font-weight: 600; }

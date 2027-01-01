@@ -9,7 +9,7 @@ const api = makeHandler({
   async read() { await wait(); return saved && structuredClone(saved); },
   async write(state, tag) { await wait(); if (saved?.tag !== tag) return false; saved = { state, tag: `v${version += 1}` }; return true; },
 });
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png' };
 
 http.createServer(async (req, res) => {
   if (req.url === '/api/calendar') {
@@ -18,7 +18,7 @@ http.createServer(async (req, res) => {
     res.writeHead(reply.status, Object.fromEntries(reply.headers)); res.end(await reply.text()); return;
   }
   const name = req.url === '/' ? 'index.html' : req.url.slice(1);
-  if (!/^[a-z]+\.(html|css|js)$/.test(name)) { res.writeHead(404); res.end(); return; }
+  if (!/^[a-z-]+\.(html|css|js|png)$/.test(name)) { res.writeHead(404); res.end(); return; }
   try {
     const body = await readFile(new URL(`../public/${name}`, import.meta.url));
     res.writeHead(200, { 'Content-Type': types[name.split('.')[1]] }); res.end(body);

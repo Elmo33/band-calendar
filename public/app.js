@@ -53,6 +53,9 @@ const shortDay = (date) => format(date, { weekday: 'short', day: 'numeric', mont
 const yearDay = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const monthName = (date) => capital(format(date, { month: 'long', year: 'numeric' }));
 const band = (id) => state.bands.find((b) => b.id === id) ?? { name: t.unknownBand, color: '#a49d90' };
+// Logos go by band id, so they stay put if a band changes its name. A band without one shows its colour.
+const logos = { a: 'sweet-venom.png', b: 'disoriented.png' };
+const badge = (b) => (logos[b.id] ? h('img', { class: 'logo', src: logos[b.id], alt: '' }) : h('span', { class: 'dot' }));
 const isAllDay = (b) => b.start.endsWith('00:00') && b.end.endsWith('00:00');
 const hours = (b) => (isAllDay(b) ? t.allDay : `${b.start.slice(11)}–${b.end.slice(11)}`);
 const when = (b) => `${yearDay(b.start.slice(0, 10))}, ${isAllDay(b) ? t.allDay.toLowerCase() : hours(b)}`;
@@ -114,7 +117,7 @@ async function send(action) {
 
 function render() {
   $('bands').replaceChildren(
-    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
+    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, badge(b), b.name)),
     h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -298,7 +301,7 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
   $('bandChoice').replaceChildren(...state.bands.map((b) => {
     const input = h('input', { type: 'radio', name: 'band', value: b.id });
     input.checked = b.id === chosen;
-    return h('label', { color: b.color }, input, h('span', {}, h('span', { class: 'dot' }), b.name));
+    return h('label', { color: b.color }, input, h('span', {}, badge(b), b.name));
   }));
   $('bookingTitle').textContent = booking ? t.editBooking : t.newBooking;
   $('save').textContent = booking ? t.saveChanges : t.book;

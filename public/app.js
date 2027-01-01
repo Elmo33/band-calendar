@@ -30,7 +30,7 @@ function h(tag, props = {}, ...children) {
     if (value === undefined || value === false) continue;
     if (key === 'onclick') el.addEventListener('click', value);
     else if (key === 'color') el.style.setProperty('--c', value);
-    else if (key === 'style') Object.assign(el.style, value);
+    else if (key === 'style') for (const [k, v] of Object.entries(value)) el.style.setProperty(k, v);
     else el.setAttribute(key, value === true ? '' : value);
   }
   el.append(...children.flat().filter((c) => c !== null && c !== undefined));
@@ -123,7 +123,23 @@ function render() {
   if (focused) main.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
-function calendarView() {
+// "19–22" rather than "19:00–22:00": short enough to sit inside a phone-sized day.
+const shortClock = (time) => time.replace(':00', '').replace(/^0(?=\d)/, '');
+const shortHours = (b) => (isAllDay(b) ? t.allDay : `${shortClock(b.start.slice(11))}–${shortClock(b.end.slice(11))}`);
+const spoken = ({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`;
+// The end of a late night belongs to the evening before, so it does not mark the next day as booked.
+const isTail = (p, date) => p.b.start.slice(0, 10) < date && p.end <= 360;
+
+const calendarView = () => (document.documentElement.dataset.look === 'week' ? weekView() : monthView());
+
+const key = () => h('p', { class: 'key' },
+  h('span', {}, h('i'), t.confirmed),
+  h('span', {}, h('i', { class: 'hold' }), t.onHold),
+  h('span', {}, h('i', { class: 'none' }), t.free));
+
+// ---------- version A: the month, booked days filled in ----------
+
+function monthView() {
   const first = `${month}-01`;
   const lead = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const nextMonth = addDays(first, 32).slice(0, 7);
@@ -140,34 +156,75 @@ function calendarView() {
         h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': t.nextMonth, onclick: () => go(nextMonth) }, '›')),
       h('div', { class: 'week', 'aria-hidden': 'true' }, t.weekdays.map((d) => h('span', {}, d))),
       h('div', { class: 'month' }, Array.from({ length: cells }, (_, i) => dayCell(addDays(first, i - lead)))),
-      h('p', { class: 'key' },
-        h('span', {}, h('i', { class: 'none' }), t.free),
-        h('span', {}, h('i'), t.confirmed),
-        h('span', {}, h('i', { class: 'hold' }), t.onHold),
-        h('span', {}, t.stripKey))),
+      key()),
     dayPanel());
 }
 
 function dayCell(date) {
-  const pieces = piecesOn(date);
-  const label = pieces.length ? pieces.map(({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`).join(', ') : t.free.toLowerCase();
+  const pieces = piecesOn(date).filter((p) => !isTail(p, date));
+  const shown = pieces.length > 3 ? pieces.slice(0, 2) : pieces;
   return h('button', {
-    class: `day${date.slice(0, 7) === month ? '' : ' out'}${date === today() ? ' today' : ''}`,
-    'data-key': date, 'aria-pressed': String(date === selected), 'aria-label': `${longDay(date)}: ${label}`,
+    class: `day${date.slice(0, 7) === month ? '' : ' out'}${date < today() ? ' past' : ''}${date === today() ? ' today' : ''}`,
+    'data-key': date, 'aria-pressed': String(date === selected),
+    'aria-label': `${longDay(date)}: ${pieces.length ? pieces.map(spoken).join(', ') : t.free.toLowerCase()}`,
     onclick: () => { selected = date; render(); },
   },
   h('span', { class: 'num' }, String(Number(date.slice(8)))),
-  h('span', { class: 'track' }, pieces.map((p, i) => {
-    // Overlapping holds share the strip, one above the other.
-    const meets = (o) => o !== p && o.start < p.end && p.start < o.end;
-    const lane = !pieces.some(meets) ? '' : pieces.slice(0, i).some(meets) ? 'lower' : 'upper';
-    return h('i', {
-      color: band(p.b.band).color, class: `${p.b.status === 'hold' ? 'hold ' : ''}${lane}`,
-      style: { left: `${p.start / 14.4}%`, width: `${(p.end - p.start) / 14.4}%` },
-    });
-  })),
-  pieces.slice(0, 2).map(({ b, start }) => h('span', { class: 'chip', color: band(b.band).color }, `${isAllDay(b) ? t.allDay : clock(start)} ${band(b.band).name}`)),
-  pieces.length > 2 ? h('span', { class: 'more' }, t.more(pieces.length - 2)) : null);
+  shown.map(({ b }) => h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color },
+    h('b', {}, shortHours(b)), h('span', { class: 'who' }, band(b.band).name))),
+  pieces.length > shown.length ? h('span', { class: 'more' }, `+${pieces.length - shown.length}`) : null);
+}
+
+// ---------- version B: one week, days against hours ----------
+
+function weekView() {
+  const monday = addDays(selected, -((new Date(selected + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => ({ date, pieces: piecesOn(date).filter((p) => !isTail(p, date)) }));
+  const go = (date) => { selected = date; month = date.slice(0, 7); render(); };
+  // 09:00 to midnight, opening earlier only when something is booked earlier.
+  const starts = days.flatMap((d) => d.pieces.filter((p) => p.end - p.start < 1440).map((p) => Math.floor(p.start / 60)));
+  const open = Math.min(9, ...starts);
+  const sunday = days[6].date;
+  const title = `${Number(monday.slice(8))}${monday.slice(0, 7) === sunday.slice(0, 7) ? '' : ` ${format(monday, { month: 'short' })}`} – ${format(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+  return h('section', {},
+    h('div', { class: 'bar' },
+      h('h2', {}, title),
+      h('button', { 'data-key': 'now', onclick: () => go(today()) }, t.today),
+      h('button', { class: 'arrow', 'data-key': 'prev', 'aria-label': t.previousWeek, onclick: () => go(addDays(monday, -7)) }, '‹'),
+      h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': t.nextWeek, onclick: () => go(addDays(monday, 7)) }, '›')),
+    h('div', { class: 'grid', style: { '--rows': 24 - open } },
+      h('div', { class: 'axis', 'aria-hidden': 'true' }, Array.from({ length: 24 - open }, (_, i) => h('span', {}, String(open + i)))),
+      days.map((d, i) => dayColumn(d, t.weekdays[i], open))),
+    key());
+}
+
+function dayColumn({ date, pieces }, weekday, open) {
+  const top = open * 60; const total = 1440 - top;
+  // A click on empty time starts a booking there, up to three hours or until the next one begins.
+  const book = (event) => {
+    selected = date;
+    if (!event.detail) { openBooking(null); return; }
+    const box = event.currentTarget.getBoundingClientRect();
+    let from = Math.floor((top + ((event.clientY - box.top) / box.height) * total) / 60) * 60;
+    for (const p of pieces) if (p.start <= from && p.end > from) from = p.end;
+    const to = Math.min(from + 180, 1440, ...pieces.filter((p) => p.start > from).map((p) => p.start));
+    openBooking(null, { from: clock(from), to: clock(to % 1440) });
+  };
+  return h('div', { class: `col${date < today() ? ' past' : ''}${date === today() ? ' today' : ''}${pieces.length ? '' : ' empty-day'}` },
+    h('div', { class: 'head' }, h('span', {}, weekday), h('b', {}, String(Number(date.slice(8)))), h('span', { class: 'is-free' }, pieces.length ? '' : t.free)),
+    h('div', { class: 'hours' },
+      h('button', { class: 'space', 'data-key': date, 'aria-label': `${longDay(date)}. ${t.newBooking}`, onclick: book }),
+      pieces.map((p, i) => {
+        const meets = (o) => o !== p && o.start < p.end && p.start < o.end;
+        const half = pieces.some(meets); const right = half && pieces.slice(0, i).some(meets);
+        const start = Math.max(p.start, top);
+        return h('button', {
+          class: `fill${p.b.status === 'hold' ? ' onhold' : ''}`, color: band(p.b.band).color, 'data-key': `${date}${p.b.id}`, 'aria-label': `${longDay(date)}: ${spoken(p)}`,
+          style: { top: `${((start - top) / total) * 100}%`, height: `${((p.end - start) / total) * 100}%`, left: right ? '50%' : '0', right: half && !right ? '50%' : '0' },
+          onclick: () => { selected = date; openBooking(p.b); },
+        }, h('b', {}, shortHours(p.b)), h('span', { class: 'who' }, band(p.b.band).name));
+      })));
 }
 
 function dayPanel() {

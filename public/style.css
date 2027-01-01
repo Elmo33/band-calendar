@@ -39,23 +39,40 @@ main { padding-top: 14px !important; padding-bottom: 60px !important; }
 .week { color: var(--soft); font-size: 14px; }
 .week span { padding: 0 8px 4px; }
 .month { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.day { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 6px; min-height: 108px; padding: 8px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; font-weight: 400; }
-.day.out { opacity: .45; }
-.day.today .num { background: var(--ink); color: var(--bg); }
-.day[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
-.num { align-self: flex-start; min-width: 26px; padding: 0 5px; margin-left: -5px; border-radius: 4px; text-align: center; font-weight: 700; }
-.track { position: relative; height: 10px; background: var(--track); overflow: hidden; }
-.track::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--edge); }
-.track i { position: absolute; z-index: 1; top: 0; bottom: 0; min-width: 3px; background: var(--c); }
-.track .upper { bottom: 50%; }
-.track .lower { top: 50%; }
-.hold, .track i.hold { background: repeating-linear-gradient(115deg, var(--c) 0 2px, transparent 2px 5px) !important; }
-.chip { display: block; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--c); font-weight: 600; font-stretch: 88%; }
-.more { font-size: 13px; color: var(--soft); }
+.day { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 128px; padding: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; overflow: hidden; }
+.day.past, .col.past .hours { opacity: .4; }
+.day.out { opacity: .3; }
+.day[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); opacity: 1; }
+.day[aria-pressed=true] .fill { margin: 0 2px; }
+.day[aria-pressed=true] .fill:last-child { margin-bottom: 2px; }
+.num { align-self: flex-start; margin: 5px 6px 3px; min-width: 26px; padding: 0 5px; text-align: center; font-size: 17px; line-height: 24px; font-weight: 700; font-stretch: 80%; }
+.today .num, .today .head b { background: var(--ink); color: var(--bg); }
+
+.fill { display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 4px 10px; background: var(--c); color: #121110; line-height: 1.1; font-weight: 600; font-stretch: 80%; overflow: hidden; }
+.fill b { font-size: 22px; font-weight: 800; font-stretch: 75%; }
+.fill .who { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fill.onhold { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--c) 30%, var(--bg)) 0 5px, var(--bg) 5px 10px); color: var(--ink); box-shadow: inset 0 0 0 2px var(--c); }
+
+.grid { --hour: 40px; display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
+.head { display: flex; align-items: baseline; gap: 8px; height: 44px; padding: 0 6px; }
+.head span { color: var(--soft); font-size: 14px; }
+.head b { padding: 0 5px; font-size: 24px; font-stretch: 75%; line-height: 1.2; }
+.head .is-free { color: var(--ink); font-weight: 600; }
+.axis { padding-top: 44px; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.axis span { display: block; height: var(--hour); line-height: 1; transform: translateY(-6px); }
+.hours { position: relative; height: calc(var(--rows) * var(--hour)); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px var(--hour)); }
+.col:last-child .hours { border-right: 1px solid var(--line); }
+.space { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; }
+.space:hover { background: rgb(236 231 220 / .05); }
+.hours .fill { position: absolute; justify-content: flex-start; align-items: flex-start; min-height: 0; padding: 7px 9px; border: 0; border-radius: 0; text-align: left; }
+.hours .fill:hover { background-color: var(--c); filter: brightness(1.12); }
+.hours .who { max-width: 100%; }
+.key i.hold { --c: var(--soft); background: repeating-linear-gradient(115deg, var(--c) 0 2px, transparent 2px 5px) !important; }
+.more { padding: 0 10px 3px; font-size: 13px; color: var(--soft); }
 .key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; color: var(--soft); font-size: 14px; }
 .key span { display: inline-flex; align-items: center; gap: 8px; }
-.key i { width: 26px; height: 10px; --c: var(--ink); background: var(--c); }
-.key .none { background: var(--track); }
+.key i { width: 26px; height: 14px; background: var(--c, var(--soft)); }
+.key .none { background: none; border: 1px solid var(--edge); }
 
 .panel h3 { font-size: 26px; margin-bottom: 12px; min-height: 44px; display: flex; align-items: center; }
 .slots, .rows { list-style: none; margin: 0; padding: 0; }
@@ -111,10 +128,18 @@ details[open] > :not(summary) { margin-top: 10px; }
 @media (max-width: 900px) { .cal { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 620px) {
   .wrap { padding: 0 12px; }
-  .day { min-height: 62px; padding: 5px; gap: 4px; }
-  .day .chip, .day .more { display: none; }
-  .num { margin-left: 0; }
-  .track { height: 14px; }
+  .day { min-height: 72px; }
+  .num { margin: 3px 2px 1px; min-width: 22px; padding: 0 3px; font-size: 15px; line-height: 20px; }
+  .fill { padding: 2px 4px; }
+  .fill b { font-size: 15px; overflow-wrap: anywhere; }
+  .day .who { display: none; }
+  .more { padding: 0 4px 2px; }
+  .grid { --hour: 34px; grid-template-columns: 20px repeat(7, minmax(0, 1fr)); }
+  .head { flex-direction: column; align-items: center; gap: 0; height: 68px; padding: 0; }
+  .head .is-free { margin: 0; font-size: 13px; font-stretch: 80%; }
+  .axis { padding-top: 68px; font-size: 12px; }
+  .hours .fill { padding: 5px 3px; }
+  .hours .who { font-size: 12.5px; font-stretch: 75%; line-height: 1.15; white-space: normal; }
   .week span { padding: 0 5px 4px; }
   header .wrap { gap: 0 12px; }
   h1 { flex: 1; padding: 14px 0; font-size: clamp(22px, 6.6vw, 28px); }

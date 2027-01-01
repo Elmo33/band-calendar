@@ -25,7 +25,6 @@ h1 { padding: 18px 0; font-size: 34px; font-weight: 900; text-transform: upperca
 #bands { display: flex; flex-wrap: wrap; gap: 0 22px; padding-top: 12px !important; }
 #bands button { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; }
 #bands button:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
-#bands .add { color: var(--soft); font-weight: 400; }
 .dot { flex: none; width: 12px; height: 12px; background: var(--c); }
 /* The ring is the band's colour in the calendar. */
 .logo { flex: none; width: 44px; height: 44px; border: 3px solid var(--c); border-radius: 50%; }

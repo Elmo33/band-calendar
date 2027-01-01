@@ -118,7 +118,6 @@ async function send(action) {
 function render() {
   $('bands').replaceChildren(
     ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, badge(b), b.name)),
-    h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   const focused = document.activeElement?.dataset?.key;
@@ -380,8 +379,8 @@ function openBand(target) {
   editingBand = target;
   const f = $('bandForm');
   f.reset(); showError(f, '');
-  $('bandTitle').textContent = target ? t.renameBand : t.addBand;
-  f.elements.name.value = target?.name ?? '';
+  $('bandTitle').textContent = t.renameBand;
+  f.elements.name.value = target.name;
   f.elements.by.value = memory.get('name') ?? '';
   $('bandDialog').showModal();
   f.elements.name.select();
@@ -389,7 +388,7 @@ function openBand(target) {
 $('bandForm').addEventListener('submit', (event) => {
   event.preventDefault();
   const f = event.currentTarget;
-  submit({ type: 'band', id: editingBand?.id, name: f.elements.name.value, by: f.elements.by.value }, f, $('bandDialog'));
+  submit({ type: 'band', id: editingBand.id, name: f.elements.name.value, by: f.elements.by.value }, f, $('bandDialog'));
 });
 
 // ---------- language ----------

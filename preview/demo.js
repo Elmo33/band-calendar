@@ -5,6 +5,8 @@ const now = new Date().toISOString().slice(0, 10);
 const first = `${now.slice(0, 7)}-01`;
 const monday = addDays(first, -((new Date(first).getUTCDay() + 6) % 7));
 let state = emptyState();
+Object.assign(state.bands[0], { logo: 'sweet-venom.png' });
+Object.assign(state.bands[1], { name: 'Disoriented', logo: 'disoriented.png' });
 const add = (band, day, from, to, more = {}) => {
   state = apply(state, { type: 'add', by: 'Demo', band, date: addDays(monday, day), from, to, status: 'confirmed', ...more });
 };

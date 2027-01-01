@@ -114,7 +114,7 @@ async function send(action) {
 
 function render() {
   $('bands').replaceChildren(
-    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
+    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), logo(b), b.name)),
     h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -129,6 +129,8 @@ const shortHours = (b) => (isAllDay(b) ? t.allDay : `${shortClock(b.start.slice(
 const spoken = ({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`;
 // The end of a late night belongs to the evening before, so it does not mark the next day as booked.
 const isTail = (p, date) => p.b.start.slice(0, 10) < date && p.end <= 360;
+
+const logo = (b) => (b.logo ? h('img', { class: 'logo', src: b.logo, alt: '' }) : null);
 
 const calendarView = () => (document.documentElement.dataset.look === 'week' ? weekView() : monthView());
 
@@ -223,7 +225,7 @@ function dayColumn({ date, pieces }, weekday, open) {
           class: `fill${p.b.status === 'hold' ? ' onhold' : ''}`, color: band(p.b.band).color, 'data-key': `${date}${p.b.id}`, 'aria-label': `${longDay(date)}: ${spoken(p)}`,
           style: { top: `${((start - top) / total) * 100}%`, height: `${((p.end - start) / total) * 100}%`, left: right ? '50%' : '0', right: half && !right ? '50%' : '0' },
           onclick: () => { selected = date; openBooking(p.b); },
-        }, h('b', {}, shortHours(p.b)), h('span', { class: 'who' }, band(p.b.band).name));
+        }, h('b', {}, shortHours(p.b)), h('span', { class: 'who' }, band(p.b.band).name), logo(band(p.b.band)));
       })));
 }
 

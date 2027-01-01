@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p "$1"
-cp public/app.js public/text.js public/style.css lib/core.js preview/demo.js "$1"
+cp public/app.js public/text.js public/style.css lib/core.js preview/demo.js preview/*.png "$1"
 cat >> "$1/style.css" <<'CSS'
 #versions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; background: #ece7dc; color: #121110; font-size: 15px; }
 #versions a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #121110; border-radius: 3px; color: inherit; font-weight: 700; text-decoration: none; }

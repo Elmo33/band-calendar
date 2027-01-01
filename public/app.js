@@ -244,6 +244,7 @@ function describe(e) {
   if (e.act === 'added') return e.name;
   const parts = [when(e)];
   if (e.weekly) parts.push(t.weeklyLog);
+  if (e.kept?.length) parts.push(t.keptLog(e.kept.length));
   if (e.skipped?.length) parts.push(t.skippedLog(e.skipped.length));
   if (e.change?.band) parts.push(t.wasBand(e.change.band));
   if (e.change?.time) parts.push(t.before(when(e.change.time)));
@@ -312,7 +313,11 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
     return h('label', { color: b.color }, input, h('span', {}, badge(b), b.name));
   }));
   $('bookingTitle').textContent = booking ? t.editBooking : t.newBooking;
-  $('save').textContent = booking ? t.saveChanges : t.book;
+  // A weekly booking can be changed for one week or for all the weeks still to come.
+  const repeats = Boolean(booking?.series) && booking.start.slice(0, 10) >= today();
+  $('save').textContent = repeats ? t.saveWeek : booking ? t.saveChanges : t.book;
+  $('saveAll').hidden = !repeats; $('saveAllHint').hidden = !repeats;
+  form.querySelector('.actions').classList.toggle('pairs', repeats);
   $('weeklyRow').hidden = Boolean(booking?.series);
   const f = form.elements;
   f.date.value = booking ? booking.start.slice(0, 10) : selected;
@@ -347,9 +352,10 @@ async function submit(action, target = form, dialog = $('bookingDialog')) {
   try {
     await send(action);
     dialog.close();
-    const skipped = action.weekly ? state.log.at(-1)?.skipped : null;
-    if (skipped?.length) {
-      notice(t.skipped(skipped.slice(0, 6).map(shortDay).join('; '), Math.max(0, skipped.length - 6)), true);
+    const left = action.scope === 'all' ? state.log.at(-1)?.kept : action.weekly ? state.log.at(-1)?.skipped : null;
+    if (left?.length) {
+      const say = action.scope === 'all' ? t.kept : t.skipped;
+      notice(say(left.slice(0, 6).map(shortDay).join('; '), Math.max(0, left.length - 6)), true);
       setTimeout(() => notice(''), 12000);
     }
   } catch (error) {
@@ -370,6 +376,7 @@ form.addEventListener('submit', (event) => {
     from: f.allDay.checked ? '00:00' : f.from.value, to: f.allDay.checked ? '00:00' : f.to.value,
     status: f.hold.checked ? 'hold' : 'confirmed', note: f.note.value, by: f.by.value,
     weekly: f.weekly.checked && !editing?.series,
+    scope: event.submitter?.id === 'saveAll' ? 'all' : undefined,
   });
 });
 

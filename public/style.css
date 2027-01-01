@@ -115,6 +115,10 @@ details[open] > :not(summary) { margin-top: 10px; }
 .hint { margin: 6px 0 0; color: var(--soft); font-size: 14px; }
 .error { margin: 0; color: var(--bad); font-weight: 600; }
 .actions, #cancelButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions.pairs { display: grid; grid-template-columns: 1fr 1fr; }
+.pairs button { padding: 8px 10px; line-height: 1.2; }
+.pairs #cancelButtons { display: contents; }
+.pairs [data-close] { order: 1; grid-column: 1 / -1; }
 .danger { color: var(--bad); border-color: var(--bad); }
 
 @media (max-width: 900px) { .cal { grid-template-columns: minmax(0, 1fr); gap: 24px; } }

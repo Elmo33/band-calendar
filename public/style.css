@@ -40,37 +40,19 @@ main { padding-top: 14px !important; padding-bottom: 60px !important; }
 .week span { padding: 0 8px 4px; }
 .month { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .day { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 128px; padding: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; overflow: hidden; }
-.day.past, .col.past .hours { opacity: .4; }
+.day.past { opacity: .4; }
 .day.out { opacity: .3; }
 .day[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); opacity: 1; }
 .day[aria-pressed=true] .fill { margin: 0 2px; }
 .day[aria-pressed=true] .fill:last-child { margin-bottom: 2px; }
 .num { align-self: flex-start; margin: 5px 6px 3px; min-width: 26px; padding: 0 5px; text-align: center; font-size: 17px; line-height: 24px; font-weight: 700; font-stretch: 80%; }
-.today .num, .today .head b { background: var(--ink); color: var(--bg); }
+.today .num { background: var(--ink); color: var(--bg); }
 
 .fill { display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 4px 10px; background: var(--c); color: #121110; line-height: 1.1; font-weight: 600; font-stretch: 80%; overflow: hidden; }
 .fill b { font-size: 22px; font-weight: 800; font-stretch: 75%; }
 .fill .who { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fill.onhold { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--c) 30%, var(--bg)) 0 5px, var(--bg) 5px 10px); color: var(--ink); box-shadow: inset 0 0 0 2px var(--c); }
 
-.logo { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-.fill { position: relative; }
-.fill .logo { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; }
-
-.grid { --hour: 40px; display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
-.head { display: flex; align-items: baseline; gap: 8px; height: 44px; padding: 0 6px; }
-.head span { color: var(--soft); font-size: 14px; }
-.head b { padding: 0 5px; font-size: 24px; font-stretch: 75%; line-height: 1.2; }
-.head .is-free { color: var(--ink); font-weight: 600; }
-.axis { padding-top: 44px; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
-.axis span { display: block; height: var(--hour); line-height: 1; transform: translateY(-6px); }
-.hours { position: relative; height: calc(var(--rows) * var(--hour)); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px var(--hour)); }
-.col:last-child .hours { border-right: 1px solid var(--line); }
-.space { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; }
-.space:hover { background: rgb(236 231 220 / .05); }
-.hours .fill { position: absolute; justify-content: flex-start; align-items: flex-start; min-height: 0; padding: 7px 9px; border: 0; border-radius: 0; text-align: left; }
-.hours .fill:hover { background-color: var(--c); filter: brightness(1.12); }
-.hours .who { max-width: 100%; }
 .key i.hold { --c: var(--soft); background: repeating-linear-gradient(115deg, var(--c) 0 2px, transparent 2px 5px) !important; }
 .more { padding: 0 10px 3px; font-size: 13px; color: var(--soft); }
 .key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; color: var(--soft); font-size: 14px; }
@@ -137,15 +119,7 @@ details[open] > :not(summary) { margin-top: 10px; }
   .fill { padding: 2px 4px; }
   .fill b { font-size: 15px; overflow-wrap: anywhere; }
   .fill .who { display: none; }
-  .hours .fill .logo { position: static; width: 30px; height: 30px; margin-top: 4px; }
-  #bands { gap: 0 14px; }
-  #bands button { gap: 6px; }
   .more { padding: 0 4px 2px; }
-  .grid { --hour: 34px; grid-template-columns: 20px repeat(7, minmax(0, 1fr)); }
-  .head { flex-direction: column; align-items: center; gap: 0; height: 68px; padding: 0; }
-  .head .is-free { margin: 0; font-size: 13px; font-stretch: 80%; }
-  .axis { padding-top: 68px; font-size: 12px; }
-  .hours .fill { padding: 5px 3px; }
   .week span { padding: 0 5px 4px; }
   header .wrap { gap: 0 12px; }
   h1 { flex: 1; padding: 14px 0; font-size: clamp(22px, 6.6vw, 28px); }

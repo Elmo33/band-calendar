@@ -30,7 +30,7 @@ function h(tag, props = {}, ...children) {
     if (value === undefined || value === false) continue;
     if (key === 'onclick') el.addEventListener('click', value);
     else if (key === 'color') el.style.setProperty('--c', value);
-    else if (key === 'style') for (const [k, v] of Object.entries(value)) el.style.setProperty(k, v);
+    else if (key === 'style') Object.assign(el.style, value);
     else el.setAttribute(key, value === true ? '' : value);
   }
   el.append(...children.flat().filter((c) => c !== null && c !== undefined));
@@ -114,7 +114,7 @@ async function send(action) {
 
 function render() {
   $('bands').replaceChildren(
-    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), logo(b), b.name)),
+    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
     h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -130,18 +130,7 @@ const spoken = ({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold'
 // The end of a late night belongs to the evening before, so it does not mark the next day as booked.
 const isTail = (p, date) => p.b.start.slice(0, 10) < date && p.end <= 360;
 
-const logo = (b) => (b.logo ? h('img', { class: 'logo', src: b.logo, alt: '' }) : null);
-
-const calendarView = () => (document.documentElement.dataset.look === 'week' ? weekView() : monthView());
-
-const key = () => h('p', { class: 'key' },
-  h('span', {}, h('i'), t.confirmed),
-  h('span', {}, h('i', { class: 'hold' }), t.onHold),
-  h('span', {}, h('i', { class: 'none' }), t.free));
-
-// ---------- version A: the month, booked days filled in ----------
-
-function monthView() {
+function calendarView() {
   const first = `${month}-01`;
   const lead = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const nextMonth = addDays(first, 32).slice(0, 7);
@@ -158,7 +147,10 @@ function monthView() {
         h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': t.nextMonth, onclick: () => go(nextMonth) }, '›')),
       h('div', { class: 'week', 'aria-hidden': 'true' }, t.weekdays.map((d) => h('span', {}, d))),
       h('div', { class: 'month' }, Array.from({ length: cells }, (_, i) => dayCell(addDays(first, i - lead)))),
-      key()),
+      h('p', { class: 'key' },
+        h('span', {}, h('i'), t.confirmed),
+        h('span', {}, h('i', { class: 'hold' }), t.onHold),
+        h('span', {}, h('i', { class: 'none' }), t.free))),
     dayPanel());
 }
 
@@ -175,58 +167,6 @@ function dayCell(date) {
   shown.map(({ b }) => h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color },
     h('b', {}, shortHours(b)), h('span', { class: 'who' }, band(b.band).name))),
   pieces.length > shown.length ? h('span', { class: 'more' }, `+${pieces.length - shown.length}`) : null);
-}
-
-// ---------- version B: one week, days against hours ----------
-
-function weekView() {
-  const monday = addDays(selected, -((new Date(selected + 'T00:00:00Z').getUTCDay() + 6) % 7));
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => ({ date, pieces: piecesOn(date).filter((p) => !isTail(p, date)) }));
-  const go = (date) => { selected = date; month = date.slice(0, 7); render(); };
-  // 09:00 to midnight, opening earlier only when something is booked earlier.
-  const starts = days.flatMap((d) => d.pieces.filter((p) => p.end - p.start < 1440).map((p) => Math.floor(p.start / 60)));
-  const open = Math.min(9, ...starts);
-  const sunday = days[6].date;
-  const title = `${Number(monday.slice(8))}${monday.slice(0, 7) === sunday.slice(0, 7) ? '' : ` ${format(monday, { month: 'short' })}`} – ${format(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`;
-
-  return h('section', {},
-    h('div', { class: 'bar' },
-      h('h2', {}, title),
-      h('button', { 'data-key': 'now', onclick: () => go(today()) }, t.today),
-      h('button', { class: 'arrow', 'data-key': 'prev', 'aria-label': t.previousWeek, onclick: () => go(addDays(monday, -7)) }, '‹'),
-      h('button', { class: 'arrow', 'data-key': 'next', 'aria-label': t.nextWeek, onclick: () => go(addDays(monday, 7)) }, '›')),
-    h('div', { class: 'grid', style: { '--rows': 24 - open } },
-      h('div', { class: 'axis', 'aria-hidden': 'true' }, Array.from({ length: 24 - open }, (_, i) => h('span', {}, String(open + i)))),
-      days.map((d, i) => dayColumn(d, t.weekdays[i], open))),
-    key());
-}
-
-function dayColumn({ date, pieces }, weekday, open) {
-  const top = open * 60; const total = 1440 - top;
-  // A click on empty time starts a booking there, up to three hours or until the next one begins.
-  const book = (event) => {
-    selected = date;
-    if (!event.detail) { openBooking(null); return; }
-    const box = event.currentTarget.getBoundingClientRect();
-    let from = Math.floor((top + ((event.clientY - box.top) / box.height) * total) / 60) * 60;
-    for (const p of pieces) if (p.start <= from && p.end > from) from = p.end;
-    const to = Math.min(from + 180, 1440, ...pieces.filter((p) => p.start > from).map((p) => p.start));
-    openBooking(null, { from: clock(from), to: clock(to % 1440) });
-  };
-  return h('div', { class: `col${date < today() ? ' past' : ''}${date === today() ? ' today' : ''}${pieces.length ? '' : ' empty-day'}` },
-    h('div', { class: 'head' }, h('span', {}, weekday), h('b', {}, String(Number(date.slice(8)))), h('span', { class: 'is-free' }, pieces.length ? '' : t.free)),
-    h('div', { class: 'hours' },
-      h('button', { class: 'space', 'data-key': date, 'aria-label': `${longDay(date)}. ${t.newBooking}`, onclick: book }),
-      pieces.map((p, i) => {
-        const meets = (o) => o !== p && o.start < p.end && p.start < o.end;
-        const half = pieces.some(meets); const right = half && pieces.slice(0, i).some(meets);
-        const start = Math.max(p.start, top);
-        return h('button', {
-          class: `fill${p.b.status === 'hold' ? ' onhold' : ''}`, color: band(p.b.band).color, 'data-key': `${date}${p.b.id}`, 'aria-label': `${longDay(date)}: ${spoken(p)}`,
-          style: { top: `${((start - top) / total) * 100}%`, height: `${((p.end - start) / total) * 100}%`, left: right ? '50%' : '0', right: half && !right ? '50%' : '0' },
-          onclick: () => { selected = date; openBooking(p.b); },
-        }, h('b', {}, shortHours(p.b)), h('span', { class: 'who' }, band(p.b.band).name), logo(band(p.b.band)));
-      })));
 }
 
 function dayPanel() {

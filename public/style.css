@@ -56,6 +56,7 @@ main { padding-top: 14px !important; padding-bottom: 60px !important; }
 .past .fill, .out .fill { background: color-mix(in srgb, var(--c) 18%, var(--bg)) !important; color: color-mix(in srgb, var(--c) 65%, var(--ink)) !important; }
 .day[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); opacity: 1; }
 .day[aria-pressed=true] .hours { margin: 0 2px 2px; }
+.day[aria-pressed=true] .hours > .fill { padding: 0 8px; }
 .num { align-self: flex-start; margin: 5px 6px 3px; min-width: 26px; padding: 0 5px; text-align: center; font-size: 17px; line-height: 24px; font-weight: 700; font-stretch: 80%; }
 .today .num { background: var(--ink); color: var(--bg); }
 
@@ -178,6 +179,7 @@ details[open] > :not(summary) { margin-top: 10px; }
   #share a { flex: 1; justify-content: center; }
   .num { margin: 3px 2px 1px; min-width: 22px; padding: 0 3px; font-size: 15px; line-height: 20px; }
   .hours > .fill { min-height: 19px; padding: 0 3px; }
+  .day[aria-pressed=true] .hours > .fill { padding: 0 1px; }
   .fill b { font-size: 15px; }
   .fill .long { font-size: 14px; }
   .hours > .fill:has(.long) { min-height: 30px; }

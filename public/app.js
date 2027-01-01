@@ -160,6 +160,16 @@ function calendarView() {
 function dayCell(date) {
   const pieces = piecesOn(date).filter((p) => !isTail(p, date));
   const shown = pieces.length > 3 ? pieces.slice(0, 2) : pieces;
+  // The cell runs from 09:00 at the top to midnight at the bottom, so free hours stay visibly empty.
+  const gap = (minutes) => h('span', { style: { flexGrow: Math.max(0, minutes) } });
+  let at = 540;
+  const parts = shown.flatMap(({ b, start, end }) => {
+    const from = Math.max(at, start); const before = gap(from - at);
+    at = Math.max(at, end);
+    return [before, h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color, style: { flexGrow: Math.max(0, end - Math.max(540, start)) } },
+      h('b', { class: shortHours(b).includes(':') && 'long' }, shortHours(b)), h('span', { class: 'who' }, band(b.band).name))];
+  });
+  parts.push(gap(1440 - at));
   return h('button', {
     class: `day${date.slice(0, 7) === month ? '' : ' out'}${date < today() ? ' past' : ''}${date === today() ? ' today' : ''}`,
     'data-key': date, 'aria-pressed': String(date === selected),
@@ -167,8 +177,7 @@ function dayCell(date) {
     onclick: () => { selected = date; render(); },
   },
   h('span', { class: 'num' }, String(Number(date.slice(8)))),
-  shown.map(({ b }) => h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color },
-    h('b', {}, shortHours(b)), h('span', { class: 'who' }, band(b.band).name))),
+  h('span', { class: 'hours' }, parts),
   pieces.length > shown.length ? h('span', { class: 'more' }, `+${pieces.length - shown.length}`) : null);
 }
 

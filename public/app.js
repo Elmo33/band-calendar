@@ -53,6 +53,9 @@ const shortDay = (date) => format(date, { weekday: 'short', day: 'numeric', mont
 const yearDay = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const monthName = (date) => capital(format(date, { month: 'long', year: 'numeric' }));
 const band = (id) => state.bands.find((b) => b.id === id) ?? { name: t.unknownBand, color: '#a49d90' };
+// Logos go by band id, so they stay put if a band changes its name. A band without one shows its colour.
+const logos = { a: 'sweet-venom.png', b: 'disoriented.png' };
+const badge = (b) => (logos[b.id] ? h('img', { class: 'logo', src: logos[b.id], alt: '' }) : h('span', { class: 'dot' }));
 const isAllDay = (b) => b.start.endsWith('00:00') && b.end.endsWith('00:00');
 const hours = (b) => (isAllDay(b) ? t.allDay : `${b.start.slice(11)}–${b.end.slice(11)}`);
 const when = (b) => `${yearDay(b.start.slice(0, 10))}, ${isAllDay(b) ? t.allDay.toLowerCase() : hours(b)}`;
@@ -114,14 +117,20 @@ async function send(action) {
 
 function render() {
   $('bands').replaceChildren(
-    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, h('span', { class: 'dot' }), b.name)),
-    h('button', { class: 'add', onclick: () => openBand(null) }, t.addBand),
+    ...state.bands.map((b) => h('button', { color: b.color, title: t.renameBand, onclick: () => openBand(b) }, badge(b), b.name)),
   );
   document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   const focused = document.activeElement?.dataset?.key;
   main.replaceChildren({ calendar: calendarView, list: listView, history: historyView }[tab]());
   if (focused) main.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
+
+// "19–22" rather than "19:00–22:00": short enough to sit inside a phone-sized day. Midnight ends as 24.
+const shortClock = (time) => time.replace(':00', '').replace(/^0(?=\d)/, '');
+const shortHours = (b) => (isAllDay(b) ? t.allDay : `${shortClock(b.start.slice(11))}–${shortClock(b.end.slice(11).replace('00:00', '24:00'))}`);
+const spoken = ({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`;
+// The end of a late night belongs to the evening before, so it does not mark the next day as booked.
+const isTail = (p, date) => p.b.start.slice(0, 10) < date && p.end <= 360;
 
 function calendarView() {
   const first = `${month}-01`;
@@ -141,33 +150,34 @@ function calendarView() {
       h('div', { class: 'week', 'aria-hidden': 'true' }, t.weekdays.map((d) => h('span', {}, d))),
       h('div', { class: 'month' }, Array.from({ length: cells }, (_, i) => dayCell(addDays(first, i - lead)))),
       h('p', { class: 'key' },
-        h('span', {}, h('i', { class: 'none' }), t.free),
         h('span', {}, h('i'), t.confirmed),
         h('span', {}, h('i', { class: 'hold' }), t.onHold),
-        h('span', {}, t.stripKey))),
+        h('span', {}, h('i', { class: 'none' }), t.free))),
     dayPanel());
 }
 
 function dayCell(date) {
-  const pieces = piecesOn(date);
-  const label = pieces.length ? pieces.map(({ b }) => `${band(b.band).name} ${hours(b)}${b.status === 'hold' ? ` ${t.onHold.toLowerCase()}` : ''}`).join(', ') : t.free.toLowerCase();
+  const pieces = piecesOn(date).filter((p) => !isTail(p, date));
+  const shown = pieces.length > 3 ? pieces.slice(0, 2) : pieces;
+  // The cell runs from 09:00 at the top to midnight at the bottom, so free hours stay visibly empty.
+  const gap = (minutes) => h('span', { style: { flexGrow: Math.max(0, minutes) } });
+  let at = 540;
+  const parts = shown.flatMap(({ b, start, end }) => {
+    const from = Math.max(at, start); const before = gap(from - at);
+    at = Math.max(at, end);
+    return [before, h('span', { class: `fill${b.status === 'hold' ? ' onhold' : ''}`, color: band(b.band).color, style: { flexGrow: Math.max(0, end - Math.max(540, start)) } },
+      h('b', { class: shortHours(b).includes(':') && 'long' }, shortHours(b)), h('span', { class: 'who' }, band(b.band).name))];
+  });
+  parts.push(gap(1440 - at));
   return h('button', {
-    class: `day${date.slice(0, 7) === month ? '' : ' out'}${date === today() ? ' today' : ''}`,
-    'data-key': date, 'aria-pressed': String(date === selected), 'aria-label': `${longDay(date)}: ${label}`,
+    class: `day${date.slice(0, 7) === month ? '' : ' out'}${date < today() ? ' past' : ''}${date === today() ? ' today' : ''}`,
+    'data-key': date, 'aria-pressed': String(date === selected),
+    'aria-label': `${longDay(date)}: ${pieces.length ? pieces.map(spoken).join(', ') : t.free.toLowerCase()}`,
     onclick: () => { selected = date; render(); },
   },
   h('span', { class: 'num' }, String(Number(date.slice(8)))),
-  h('span', { class: 'track' }, pieces.map((p, i) => {
-    // Overlapping holds share the strip, one above the other.
-    const meets = (o) => o !== p && o.start < p.end && p.start < o.end;
-    const lane = !pieces.some(meets) ? '' : pieces.slice(0, i).some(meets) ? 'lower' : 'upper';
-    return h('i', {
-      color: band(p.b.band).color, class: `${p.b.status === 'hold' ? 'hold ' : ''}${lane}`,
-      style: { left: `${p.start / 14.4}%`, width: `${(p.end - p.start) / 14.4}%` },
-    });
-  })),
-  pieces.slice(0, 2).map(({ b, start }) => h('span', { class: 'chip', color: band(b.band).color }, `${isAllDay(b) ? t.allDay : clock(start)} ${band(b.band).name}`)),
-  pieces.length > 2 ? h('span', { class: 'more' }, t.more(pieces.length - 2)) : null);
+  h('span', { class: 'hours' }, parts),
+  pieces.length > shown.length ? h('span', { class: 'more' }, `+${pieces.length - shown.length}`) : null);
 }
 
 function dayPanel() {
@@ -234,6 +244,7 @@ function describe(e) {
   if (e.act === 'added') return e.name;
   const parts = [when(e)];
   if (e.weekly) parts.push(t.weeklyLog);
+  if (e.kept?.length) parts.push(t.keptLog(e.kept.length));
   if (e.skipped?.length) parts.push(t.skippedLog(e.skipped.length));
   if (e.change?.band) parts.push(t.wasBand(e.change.band));
   if (e.change?.time) parts.push(t.before(when(e.change.time)));
@@ -299,10 +310,14 @@ function openBooking(booking, slot = { from: '19:00', to: '22:00' }) {
   $('bandChoice').replaceChildren(...state.bands.map((b) => {
     const input = h('input', { type: 'radio', name: 'band', value: b.id });
     input.checked = b.id === chosen;
-    return h('label', { color: b.color }, input, h('span', {}, h('span', { class: 'dot' }), b.name));
+    return h('label', { color: b.color }, input, h('span', {}, badge(b), b.name));
   }));
   $('bookingTitle').textContent = booking ? t.editBooking : t.newBooking;
-  $('save').textContent = booking ? t.saveChanges : t.book;
+  // A weekly booking can be changed for one week or for all the weeks still to come.
+  const repeats = Boolean(booking?.series) && booking.start.slice(0, 10) >= today();
+  $('save').textContent = repeats ? t.saveWeek : booking ? t.saveChanges : t.book;
+  $('saveAll').hidden = !repeats; $('saveAllHint').hidden = !repeats;
+  form.querySelector('.actions').classList.toggle('pairs', repeats);
   $('weeklyRow').hidden = Boolean(booking?.series);
   const f = form.elements;
   f.date.value = booking ? booking.start.slice(0, 10) : selected;
@@ -337,9 +352,10 @@ async function submit(action, target = form, dialog = $('bookingDialog')) {
   try {
     await send(action);
     dialog.close();
-    const skipped = action.weekly ? state.log.at(-1)?.skipped : null;
-    if (skipped?.length) {
-      notice(t.skipped(skipped.slice(0, 6).map(shortDay).join('; '), Math.max(0, skipped.length - 6)), true);
+    const left = action.scope === 'all' ? state.log.at(-1)?.kept : action.weekly ? state.log.at(-1)?.skipped : null;
+    if (left?.length) {
+      const say = action.scope === 'all' ? t.kept : t.skipped;
+      notice(say(left.slice(0, 6).map(shortDay).join('; '), Math.max(0, left.length - 6)), true);
       setTimeout(() => notice(''), 12000);
     }
   } catch (error) {
@@ -360,6 +376,7 @@ form.addEventListener('submit', (event) => {
     from: f.allDay.checked ? '00:00' : f.from.value, to: f.allDay.checked ? '00:00' : f.to.value,
     status: f.hold.checked ? 'hold' : 'confirmed', note: f.note.value, by: f.by.value,
     weekly: f.weekly.checked && !editing?.series,
+    scope: event.submitter?.id === 'saveAll' ? 'all' : undefined,
   });
 });
 
@@ -369,8 +386,8 @@ function openBand(target) {
   editingBand = target;
   const f = $('bandForm');
   f.reset(); showError(f, '');
-  $('bandTitle').textContent = target ? t.renameBand : t.addBand;
-  f.elements.name.value = target?.name ?? '';
+  $('bandTitle').textContent = t.renameBand;
+  f.elements.name.value = target.name;
   f.elements.by.value = memory.get('name') ?? '';
   $('bandDialog').showModal();
   f.elements.name.select();
@@ -378,7 +395,7 @@ function openBand(target) {
 $('bandForm').addEventListener('submit', (event) => {
   event.preventDefault();
   const f = event.currentTarget;
-  submit({ type: 'band', id: editingBand?.id, name: f.elements.name.value, by: f.elements.by.value }, f, $('bandDialog'));
+  submit({ type: 'band', id: editingBand.id, name: f.elements.name.value, by: f.elements.by.value }, f, $('bandDialog'));
 });
 
 // ---------- language ----------

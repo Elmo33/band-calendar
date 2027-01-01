@@ -63,6 +63,33 @@ test('an existing booking can become weekly', () => {
   assert.equal(next.bookings.length, 52);
 });
 
+test('a weekly booking can be changed for every week to come', () => {
+  const at = '2027-01-20T10:00:00.000Z';
+  const weekly = (s) => s.bookings.filter((b) => b.series && !b.cancelled);
+  let state = apply(emptyState(), { ...booking, weekly: true }, '2027-01-01T10:00:00.000Z'); // Tuesdays 19-22 from 5 January
+  state = apply(state, { ...booking, band: 'b', date: '2027-02-10', from: '18:00', to: '20:00' }, at);
+  const [, , , fourth, fifth] = weekly(state);
+  state = apply(state, { type: 'cancel', id: fifth.id, scope: 'one', by: 'Leo' }, at);
+  const edit = { ...booking, type: 'edit', id: fourth.id, scope: 'all', date: '2027-01-27', from: '17:00', to: '21:00', note: 'x' };
+
+  const next = apply(state, edit, at);
+  const starts = weekly(next).map((b) => b.start);
+  assert.deepEqual(starts.slice(0, 6), ['2027-01-05T19:00', '2027-01-12T19:00', '2027-01-19T19:00', '2027-01-27T17:00', '2027-02-09T19:00', '2027-02-17T17:00']);
+  assert.deepEqual(next.log.at(-1).kept, ['2027-02-09']);
+  assert.equal(next.bookings.find((b) => b.id === fifth.id).start, '2027-02-02T19:00');
+  assert.equal(new Set(starts).size, starts.length);
+  assert.equal(apply(next, edit, at), next);
+
+  // Weeks added later follow the new plan.
+  const later = apply(next, { ...booking, date: '2027-06-05' }, '2027-06-01T10:00:00.000Z');
+  assert.equal(weekly(later).at(-1).start, '2028-05-24T17:00');
+
+  // The week being edited has to fit, and a change to one week leaves the rest alone.
+  assert.throws(() => apply(state, { ...edit, date: '2027-02-10' }, at), { message: 'taken' });
+  const one = apply(state, { ...edit, scope: undefined }, at);
+  assert.equal(weekly(one).filter((b) => b.start.endsWith('17:00')).length, 1);
+});
+
 test('when several people book the same time at once, one gets it', async () => {
   let saved = null; let version = 0;
   const pause = () => new Promise((r) => setTimeout(r, 5));
